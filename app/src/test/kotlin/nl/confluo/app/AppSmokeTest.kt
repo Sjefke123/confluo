@@ -80,6 +80,18 @@ class AppSmokeTest {
         click("Apps")
         await("Uitloggen bij alle apps")
         shot("11-apps")
+        org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(
+            android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.CAMERA,
+            android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.POST_NOTIFICATIONS,
+        )
+        click("Alles koppelen")
+        await("1 van 5: log in bij WhatsApp")
+        shot("14-koppelen")
+        click("Volgende")
+        await("2 van 5: log in bij Discord")
+        repeat(4) { click("Overslaan") }
+        await("Uitloggen bij alle apps")
+        rule.runOnIdle { org.junit.Assert.assertFalse(rule.activity.webApps.toLink.any { it.name == "WHATSAPP" }) }
         click("WhatsApp")
         // A page without height is what showed as a white screen before. Robolectric's web view never measures
         // itself, so check the space it gets and that it is told to fill it.

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.Message as OsMessage
 import android.view.View
@@ -90,6 +91,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nl.confluo.app.BuildConfig
+import nl.confluo.app.CallService
 import nl.confluo.app.ConfluoApp
 import nl.confluo.app.MainActivity
 import nl.confluo.app.R
@@ -126,6 +128,7 @@ class WebApps(private val activity: MainActivity) {
     fun close(service: WebService, forget: Boolean = false) {
         if (forget) remember(service, false)
         sessions.remove(service)?.destroy()
+        captureChanged()
     }
 
     fun setLarge(service: WebService, large: Boolean) {
@@ -162,11 +165,34 @@ class WebApps(private val activity: MainActivity) {
         }
     }
 
+    private var call: Pair<WebService, Boolean>? = null
+
+    /** Keeps Android from pausing Confluo during a call and stops doing so right after it. */
+    fun captureChanged() {
+        val calling = sessions.values.firstOrNull { it.video } ?: sessions.values.firstOrNull { it.audio }
+        val now = calling?.let { it.service to it.video }
+        if (now == call) return
+        call = now
+        if (now == null) CallService.end(activity) else CallService.start(activity, now.first.name, now.second)
+    }
+
+    /** Chat apps that were not finished yet in "link everything". */
+    var toLink by mutableStateOf(unlinked())
+        private set
+
+    private fun unlinked() = saved.getStringSet("linked", null).orEmpty().let { done -> WebService.entries.filter { it.source != null && it.name !in done } }
+
+    fun linked(service: WebService) {
+        saved.edit { putStringSet("linked", saved.getStringSet("linked", null).orEmpty() + service.name) }
+        toLink = unlinked()
+    }
+
     fun closeAll() = sessions.keys.toList().forEach(::close)
 
     fun signOutEverywhere() {
         closeAll()
-        saved.edit { remove("used") }
+        saved.edit { remove("used"); remove("linked") }
+        toLink = unlinked()
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
@@ -194,6 +220,17 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
     var canGoBack by mutableStateOf(false)
         private set
 
+    /** Pages that use the microphone (first) or camera (second) now. */
+    private val capture = HashMap<WebView, Pair<Boolean, Boolean>>()
+    val audio get() = capture.values.any { it.first }
+    val video get() = capture.values.any { it.second }
+
+    private fun setCapture(web: WebView, audio: Boolean, video: Boolean) {
+        if (audio || video) capture[web] = audio to video else capture.remove(web)
+        container.keepScreenOn = capture.isNotEmpty()
+        activity.webApps.captureChanged()
+    }
+
     var onFiles: ((ValueCallback<Array<Uri>>) -> Unit)? = null
     var onAsk: ((PermissionRequest, List<String>) -> Unit)? = null
     var onMessage: ((String) -> Unit)? = null
@@ -202,7 +239,6 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
     private val popups = ArrayDeque<WebView>()
     private var fullscreen: Pair<View, WebChromeClient.CustomViewCallback>? = null
     private val main = create().also {
-        listen(it)
         it.loadUrl(service.url)
     }
 
@@ -214,7 +250,8 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
             WebViewCompat.addWebMessageListener(web, "confluo", service.origins) { _, message, origin, isMainFrame, _ ->
                 if (!isMainFrame || !service.owns(origin.toString())) return@addWebMessageListener
                 val json = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull() ?: return@addWebMessageListener
-                activity.webApps.received(service, json.optString("title"), json.optString("body"))
+                if (json.optString("type") == "capture") setCapture(web, json.optBoolean("audio"), json.optBoolean("video"))
+                else activity.webApps.received(service, json.optString("title"), json.optString("body"))
             }
             val script = activity.resources.openRawResource(R.raw.web_notifications).bufferedReader().use { it.readText() }
             WebViewCompat.addDocumentStartJavaScript(web, script, service.origins)
@@ -252,6 +289,7 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
         web.setDownloadListener { url, agent, disposition, type, _ -> download(url, agent, disposition, type) }
+        listen(web)
         show(web)
     }
 
@@ -280,6 +318,7 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
     private fun closePopup(web: WebView) {
         if (!popups.remove(web)) return
         container.removeView(web)
+        setCapture(web, audio = false, video = false)
         web.destroy()
         layers--
     }
@@ -398,12 +437,36 @@ private fun ServiceIcon(service: WebService, unread: Int, size: Int = 44, select
     }
 }
 
+/** One tap: asks everything that calls need and then opens the sign-in page of each app in turn. */
+@Composable
+fun rememberLinkAll(ctx: Ctx, before: () -> Unit = {}): () -> Unit {
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        before()
+        val first = ctx.activity.webApps.toLink.firstOrNull()
+        ctx.nav.go(if (first != null) Screen.Web(first, link = true) else Screen.WebApps)
+    }
+    return {
+        ask.launch(
+            buildList {
+                add(Manifest.permission.RECORD_AUDIO)
+                add(Manifest.permission.CAMERA)
+                if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            }.toTypedArray(),
+        )
+    }
+}
+
 @Composable
 fun WebAppsScreen(ctx: Ctx) {
     var confirm by remember { mutableStateOf(false) }
     val apps = ctx.activity.webApps
     Page("Apps") { modifier ->
         Column(modifier.verticalScroll(rememberScrollState())) {
+            if (apps.toLink.isNotEmpty()) {
+                val linkAll = rememberLinkAll(ctx)
+                Button(onClick = linkAll, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) { Text("Alles koppelen") }
+            }
             for ((title, services) in listOf("Chats" to WebService.entries.filter { it.source != null }, "E-mail" to WebService.entries.filter { it.source == null })) {
                 Section(title) {
                     services.forEach { service ->
@@ -422,7 +485,7 @@ fun WebAppsScreen(ctx: Ctx) {
             }
             Text(
                 "Nieuwe berichten komen ook in je inbox zolang Confluo open is. Bellen werkt waar WhatsApp, Discord en de andere dat " +
-                    "in hun webversie toestaan; houd Confluo dan open.",
+                    "in hun webversie toestaan. Een gesprek gaat door als je scherm uitgaat.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
@@ -439,7 +502,7 @@ fun WebAppsScreen(ctx: Ctx) {
 }
 
 @Composable
-fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "") {
+fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "", link: Boolean = false) {
     val apps = ctx.activity.webApps
     val session = apps.sessions[service]
     var files by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -456,7 +519,7 @@ fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "") {
         }
         if (granted.isEmpty()) {
             request.deny()
-            ctx.toast("Zonder microfoon of camera kun je hier niet bellen")
+            ctx.toast("Bellen kan pas als je microfoon en camera toestaat in de app-info van Confluo")
         } else request.grant(granted.toTypedArray())
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -495,6 +558,7 @@ fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "") {
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        if (link) LinkBar(ctx, service)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (session == null) {
                 EmptyState(Icons.Rounded.CloudOff, "${service.label} is gestopt", "Open hem opnieuw om verder te gaan.") {
@@ -516,6 +580,33 @@ fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "") {
         }
         // More room for the chat while typing.
         if (!typing) AppStrip(ctx, service, session)
+    }
+}
+
+/** Leads through signing in to every chat app. Each service only lets the user sign in personally. */
+@Composable
+private fun LinkBar(ctx: Ctx, service: WebService) {
+    val apps = ctx.activity.webApps
+    val all = WebService.entries.filter { it.source != null }
+    fun next(done: Boolean) {
+        val following = apps.toLink.firstOrNull { it.ordinal > service.ordinal }
+        if (done) apps.linked(service)
+        if (following != null) ctx.nav.replace(Screen.Web(following, link = true)) else ctx.nav.tab(Screen.WebApps)
+    }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("${all.indexOf(service) + 1} van ${all.size}: log in bij ${service.label}", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (service == WebService.WHATSAPP) "Kies ‘Inloggen met telefoonnummer’ en onthoud de code. Tik dan op Code invullen en ga in WhatsApp naar Gekoppelde apparaten."
+            else "Zie je je chats? Tik op Volgende.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (service == WebService.WHATSAPP) TextButton(onClick = {
+                openApp(ctx, service.label, service.source!!.bridgePackages.map { Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(it) })
+            }) { Text("Code invullen") }
+            TextButton(onClick = { next(false) }) { Text("Overslaan") }
+            Button(onClick = { next(true) }) { Text("Volgende") }
+        }
     }
 }
 

@@ -68,7 +68,7 @@ sealed interface Screen {
     data object Inbox : Screen
     data object Mail : Screen
     data object WebApps : Screen
-    data class Web(val service: WebService, val chat: String = "") : Screen
+    data class Web(val service: WebService, val chat: String = "", val link: Boolean = false) : Screen
     data object Contacts : Screen
     data object SettingsHome : Screen
     data class Chat(val id: Long) : Screen
@@ -240,7 +240,7 @@ private fun Route(ctx: Ctx, screen: Screen) {
     when (screen) {
         Screen.Inbox -> InboxScreen(ctx)
         Screen.WebApps -> WebAppsScreen(ctx)
-        is Screen.Web -> WebAppScreen(ctx, screen.service, screen.chat)
+        is Screen.Web -> WebAppScreen(ctx, screen.service, screen.chat, screen.link)
         Screen.Mail -> MailScreen(ctx)
         Screen.Contacts -> ContactsScreen(ctx)
         Screen.SettingsHome -> SettingsScreen(ctx)

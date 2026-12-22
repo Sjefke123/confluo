@@ -107,6 +107,7 @@ class MainActivity : FragmentActivity() {
         val data = intent.data
         val conversation = intent.getLongExtra(Notifier.EXTRA_CONVERSATION, 0)
         when {
+            intent.hasExtra(CallService.APP) -> nl.confluo.app.ui.WebService.entries.firstOrNull { it.name == intent.getStringExtra(CallService.APP) }?.let { pending = Screen.Web(it) }
             data?.scheme == "confluo" -> oauthResult = data
             conversation > 0 -> pending = Screen.Chat(conversation)
             data?.scheme == "mailto" -> {

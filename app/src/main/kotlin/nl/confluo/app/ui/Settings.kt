@@ -92,7 +92,7 @@ private fun resumeTick(): Int {
 }
 
 /** Lite may not look up which apps are installed, so it simply tries them. */
-private fun openApp(ctx: Ctx, label: String, intents: List<Intent>) {
+fun openApp(ctx: Ctx, label: String, intents: List<Intent>) {
     for (intent in intents) {
         try {
             return ctx.activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -120,12 +120,13 @@ fun Onboarding(ctx: Ctx) {
         ctx.nav.go(Screen.Connections)
         if (BuildConfig.FULL) linkInstalledChats(ctx)
     }
+    val linkAll = rememberLinkAll(ctx) { ctx.prefs.update { it.copy(onboarded = true) } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         EmptyState(Icons.Rounded.Forum, "Welkom bij Confluo", "Al je berichten in één rustige inbox. Jij kiest wat je koppelt; alles blijft op dit toestel.")
         Section {
             if (BuildConfig.FULL) SettingRow("Sms", "Lees en verstuur sms-berichten", Icons.Rounded.Forum)
             SettingRow("E-mail", "Gmail, Yahoo, iCloud, Outlook en IMAP", Icons.Rounded.Mail)
-            if (BuildConfig.FULL) SettingRow("Chatapps", "WhatsApp, Telegram, Signal, Discord en meer via hun meldingen", Icons.Rounded.Link)
+            SettingRow("Chatapps", if (BuildConfig.FULL) "WhatsApp, Telegram, Signal, Discord en meer via hun meldingen" else "WhatsApp, Discord, Telegram, Instagram en Messenger", Icons.Rounded.Link)
             SettingRow("Privacy", "Geen advertenties, geen tracking, geen Confluo-server", Icons.Rounded.Shield)
         }
         Section("Kies je teams (later aan te passen bij Contacten)") {
@@ -138,15 +139,19 @@ fun Onboarding(ctx: Ctx) {
         }
         Button(
             onClick = {
-                val base = if (BuildConfig.FULL) smsPermissions.toList() else emptyList()
+                if (!BuildConfig.FULL) {
+                    linkAll()
+                    return@Button
+                }
+                val base = smsPermissions.toList()
                 val notify = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
                 setUpAll.launch((base + notify).distinct().toTypedArray())
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-        ) { Text("Alles instellen") }
+        ) { Text(if (BuildConfig.FULL) "Alles instellen" else "Alles koppelen") }
         Text(
             if (BuildConfig.FULL) "Vraagt toegang tot sms, contacten en meldingen en zet je geïnstalleerde chatapps aan. Zet daarna \"Confluo berichtenbrug\" aan in het scherm dat opent."
-            else "Vraagt alleen of Confluo meldingen mag tonen. Lite leest geen sms, geen andere meldingen en niet je adresboek.",
+            else "Vraagt microfoon, camera en meldingen om te kunnen bellen, en opent daarna elke app één keer om in te loggen. Lite leest geen sms, geen andere meldingen en niet je adresboek.",
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp),
         )
         TextButton(onClick = { ctx.prefs.update { it.copy(onboarded = true) }; ctx.nav.go(Screen.Connections) }, modifier = Modifier.fillMaxWidth()) { Text("Zelf kiezen") }

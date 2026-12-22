@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "0.1.7",
+  "versionCode": 9,
+  "versionName": "0.1.8",
   "full": "Confluo.apk",
   "lite": "Confluo-Lite.apk",
-  "fullSha256": "b31158fd03ca4c72b68711bcde6646586adcf665d858b9052851c6c0cc236cf5",
-  "liteSha256": "469f4210f2bb98a75ce23f83f065056111d01e355d5645f159c095c07ff4e881"
+  "fullSha256": "c633cca164448ebdedf1b25507b04f5d3a552e659c785475b343a8328c134d62",
+  "liteSha256": "06f5854c1a70a4268d8452b32d6bfda89365f4e8132795ccbdd7e6ae80a99294"
 }
