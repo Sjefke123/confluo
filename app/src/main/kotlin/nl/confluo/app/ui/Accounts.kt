@@ -53,7 +53,7 @@ fun Ctx.startOAuth(kind: String, endpoint: OAuth.Endpoint, clientId: String, ext
     val state = OAuth.randomString()
     val verifier = OAuth.randomString()
     vault.put("oauth.pending", extra.put("kind", kind).put("state", state).put("verifier", verifier).put("clientId", clientId).toString())
-    openUrl(OAuth.authorizeUrl(endpoint, clientId, state, verifier))
+    openTab(OAuth.authorizeUrl(endpoint, clientId, state, verifier))
 }
 
 @Composable

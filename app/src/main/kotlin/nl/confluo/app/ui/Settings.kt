@@ -273,9 +273,12 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
 
     Section("Direct inloggen") {
         WebService.entries.forEach { service ->
-            SettingRow("Inloggen bij ${service.label}", "Met je gewone account, op de officiële website", Icons.Rounded.Link, { ctx.nav.go(Screen.Web(service)) })
+            SettingRow("Inloggen bij ${service.label}", "Via je eigen browser, met je gewone account", Icons.Rounded.Link, { ctx.openTab(service.url) })
         }
-        SettingRow("Uitloggen bij alle websites", onClick = { signOutOfWebsites(); ctx.toast("Uitgelogd") })
+        Text(
+            "Ben je in je browser al ingelogd, dan hoef je niets in te vullen. Confluo ziet je wachtwoord en berichten daar niet; uitloggen doe je op de website zelf.",
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
+        )
     }
     if (!BuildConfig.FULL) Section("Open je chatapps") {
         SettingRow("Sms", "Opent je eigen sms-app", Icons.Rounded.Forum, { openApp(ctx, "Sms-app", listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING))) })

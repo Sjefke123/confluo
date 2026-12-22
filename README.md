@@ -6,12 +6,12 @@ Geen advertenties, geen tracking, geen eigen server.
 ## Downloaden (Android 8.0 of nieuwer)
 | Versie | Inhoud |
 |---|---|
-| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite-0.1.4.apk)** | E-mail, gekozen contacten, teams, knoppen naar je chatapps. Leest geen sms, meldingen of adresboek. |
-| **[Confluo volledig](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.4.apk)** | Alles, met toegang tot sms en meldingen. |
+| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite-0.1.5.apk)** | E-mail, gekozen contacten, teams, knoppen naar je chatapps. Leest geen sms, meldingen of adresboek. |
+| **[Confluo volledig](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.5.apk)** | Alles, met toegang tot sms en meldingen. |
 
 Zegt je telefoon **"App not installed"** bij de volledige versie? Google Play Protect blokkeert apps die je via een browser
 installeert en die sms of meldingen willen lezen. Installeer dan Lite, of zet de volledige versie erop met een computer:
-`adb install Confluo-0.1.4.apk`.
+`adb install Confluo-0.1.5.apk`.
 
 Vroege versie: installatie getest in emulators (Android 11 en 16), niet op een echt toestel. MMS werkt niet.
 
