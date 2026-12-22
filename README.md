@@ -4,16 +4,20 @@ Native Android-app (Kotlin, Jetpack Compose) die sms, e-mail en meldingen van ch
 Geen advertenties, geen tracking, geen eigen server.
 
 ## Downloaden (Android 8.0 of nieuwer)
-**[Confluo-0.1.0.apk downloaden](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.0.apk)**
+| Versie | Inhoud |
+|---|---|
+| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite-0.1.1.apk)** | E-mail, contacten, teams. Geen sms of chatapps. |
+| **[Confluo volledig](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.1.apk)** | Alles, met toegang tot sms en meldingen. |
 
-Open daarna **Bestanden → Downloads**, tik op het bestand en sta installeren uit die bron toe.
-Niet voor iPhone of computer. Vroege versie: alleen in een emulator (Android 11) gestart, niet op een echt toestel. MMS werkt niet.
+Zegt je telefoon **"App not installed"** bij de volledige versie, probeer dan Lite: sommige toestellen weigeren apps van
+buiten de Play Store die sms of meldingen willen lezen. Vroege versie, alleen in een emulator (Android 11) getest. MMS werkt niet.
 
 ## Bouwen
 JDK 17 of nieuwer en Android SDK 36.
 
     ./gradlew test                  # unit-, mail- en schermtests
     ./gradlew assembleRelease       # app/build/outputs/apk/release/
+    ./gradlew assembleLite          # zonder sms en meldingentoegang
 
 Ondertekenen: zet `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) in de hoofdmap. Niet committen.
 Blokkeert je netwerk de download van Robolectric, geef dan `-ProbolectricDir=<map met android-all-jar>` mee.

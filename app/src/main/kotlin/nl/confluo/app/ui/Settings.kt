@@ -1,5 +1,6 @@
 package nl.confluo.app.ui
 
+import nl.confluo.app.BuildConfig
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -94,9 +95,9 @@ fun Onboarding(ctx: Ctx) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         EmptyState(Icons.Rounded.Forum, "Welkom bij Confluo", "Al je berichten in één rustige inbox. Jij kiest wat je koppelt; alles blijft op dit toestel.")
         Section {
-            SettingRow("Sms", "Lees en verstuur sms-berichten", Icons.Rounded.Forum)
+            if (BuildConfig.FULL) SettingRow("Sms", "Lees en verstuur sms-berichten", Icons.Rounded.Forum)
             SettingRow("E-mail", "Gmail, Yahoo, iCloud, Outlook en IMAP", Icons.Rounded.Mail)
-            SettingRow("Chatapps", "WhatsApp, Telegram, Signal, Discord en meer via hun meldingen", Icons.Rounded.Link)
+            if (BuildConfig.FULL) SettingRow("Chatapps", "WhatsApp, Telegram, Signal, Discord en meer via hun meldingen", Icons.Rounded.Link)
             SettingRow("Privacy", "Geen advertenties, geen tracking, geen Confluo-server", Icons.Rounded.Shield)
         }
         Button(
@@ -117,7 +118,7 @@ fun SettingsScreen(ctx: Ctx) {
                     SettingRow(a.label, if (a.error.isEmpty()) a.address else a.error, Icons.Rounded.Mail, { ctx.nav.go(Screen.EditAccount(a.id)) })
                 }
                 SettingRow("Mailaccount toevoegen", icon = Icons.Rounded.Mail, onClick = { ctx.nav.go(Screen.AddAccount) })
-                SettingRow("Koppelingen en status", "Sms, chatapps, Discord", Icons.Rounded.Link, { ctx.nav.go(Screen.Connections) })
+                SettingRow("Koppelingen en status", if (BuildConfig.FULL) "Sms, chatapps, Discord" else "Discord en e-mail", Icons.Rounded.Link, { ctx.nav.go(Screen.Connections) })
             }
             Section("App") {
                 SettingRow("Weergave", "Thema, kleur, lettergrootte, chatbubbels", Icons.Rounded.Palette, { ctx.nav.go(Screen.Appearance) })
@@ -223,7 +224,10 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
     }
     val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { version++ }
 
-    Section("Sms") {
+    if (!BuildConfig.FULL) Section("Lite-versie") {
+        Text("Sms en chatapps zitten niet in Confluo Lite. E-mail, contacten en teams wel.", modifier = Modifier.padding(16.dp))
+    }
+    if (BuildConfig.FULL) Section("Sms") {
         SettingRow(
             if (smsGranted) "Sms gekoppeld" else "Sms koppelen",
             "Confluo leest berichten en contacten om je inbox te vullen. Versturen kost wat je provider rekent.",
@@ -237,7 +241,7 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
         )
     }
-    Section("Chatapps (berichtenbrug)") {
+    if (BuildConfig.FULL) Section("Chatapps (berichtenbrug)") {
         SettingRow(
             if (bridgeAccess) "Meldingstoegang staat aan" else "Meldingstoegang geven",
             "Android geeft Confluo dan alle meldingen; alleen die van de apps die je hieronder aanzet worden opgeslagen. Geschiedenis van vóór de koppeling is niet beschikbaar.",

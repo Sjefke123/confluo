@@ -1,0 +1,40 @@
+<!-- "Lite": without SMS and notification access, which some phones refuse to install from outside an app store. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:node="remove" />
+    <application android:label="Confluo Lite" tools:replace="android:label">
+        <receiver android:name="nl.confluo.sms.SmsDeliverReceiver" tools:node="remove" />
+        <receiver android:name="nl.confluo.sms.SmsReceivedReceiver" tools:node="remove" />
+        <receiver android:name="nl.confluo.sms.MmsReceiver" tools:node="remove" />
+        <receiver android:name="nl.confluo.sms.ReplyReceiver" tools:node="remove" />
+        <service android:name="nl.confluo.sms.RespondService" tools:node="remove" />
+        <service android:name="nl.confluo.bridge.BridgeService" tools:node="remove" />
+        <activity
+            android:name="nl.confluo.app.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            tools:node="replace">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="confluo" android:host="oauth" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mailto" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,5 +1,6 @@
 package nl.confluo.app.ui
 
+import nl.confluo.app.BuildConfig
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -126,7 +127,7 @@ fun InboxScreen(ctx: Ctx) {
                 }
             }
         },
-        fab = { FloatingActionButton(onClick = { ctx.nav.go(Screen.NewSms()) }) { Icon(Icons.Rounded.Edit, "Nieuw bericht") } },
+        fab = { FloatingActionButton(onClick = { ctx.nav.go(if (BuildConfig.FULL) Screen.NewSms() else Screen.Compose()) }) { Icon(Icons.Rounded.Edit, "Nieuw bericht") } },
     ) { modifier ->
         Column(modifier) {
             if (searching) {
@@ -143,7 +144,7 @@ fun InboxScreen(ctx: Ctx) {
                 visible == null -> Skeleton()
                 visible.isEmpty() -> EmptyState(
                     Icons.Rounded.Forum, "Niets te zien",
-                    if (all.isNullOrEmpty()) "Koppel je sms, e-mail of chatapps om hier je berichten te zien." else "Geen gesprekken in deze weergave.",
+                    if (all.isNullOrEmpty()) if (BuildConfig.FULL) "Koppel je sms, e-mail of chatapps om hier je berichten te zien." else "Koppel een mailaccount om hier je berichten te zien." else "Geen gesprekken in deze weergave.",
                     Modifier.verticalScroll(rememberScrollState()),
                 ) { if (all.isNullOrEmpty()) Button(onClick = { ctx.nav.go(Screen.Connections) }) { Text("Koppelingen beheren") } }
                 else -> LazyColumn {

@@ -15,8 +15,9 @@ android {
         applicationId = "app.confluo.messenger"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
+        buildConfigField("boolean", "FULL", "true")
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {
@@ -24,6 +25,10 @@ android {
             storePassword = signing.getProperty("storePassword")
             keyAlias = signing.getProperty("keyAlias")
             keyPassword = signing.getProperty("keyPassword")
+            // Some vendor installers are stricter than stock Android, so include every signature scheme.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
     buildTypes {
@@ -32,6 +37,12 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+        }
+        create("lite") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".lite"
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "FULL", "false")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -74,4 +85,4 @@ tasks.withType<Test>().configureEach {
 }
 
 // The UI test needs the debug-only test activity.
-androidComponents { beforeVariants(selector().withBuildType("release")) { (it as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = false } }
+androidComponents { beforeVariants(selector().all()) { if (it.buildType != "debug") (it as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = false } }

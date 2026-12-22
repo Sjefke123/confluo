@@ -1,5 +1,6 @@
 package nl.confluo.app.ui
 
+import nl.confluo.app.BuildConfig
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -120,7 +121,7 @@ fun ContactsScreen(ctx: Ctx) {
                     Button(enabled = members.isNotEmpty(), onClick = {
                         mailTeam(ctx, members.mapNotNull { it.emails.firstOrNull() }, accounts.any { it.type == "email" })
                     }) { Text("E-mail team (Bcc)") }
-                    Button(enabled = members.isNotEmpty(), onClick = {
+                    if (BuildConfig.FULL) Button(enabled = members.isNotEmpty(), onClick = {
                         val numbers = members.mapNotNull(::mobile)
                         if (numbers.isEmpty()) ctx.toast("Niemand in dit team heeft een telefoonnummer")
                         else ctx.nav.go(Screen.NewSms(numbers.joinToString(", ")))
@@ -136,7 +137,7 @@ fun ContactsScreen(ctx: Ctx) {
                     }) { Text("Team verwijderen") }
                 }
                 Text(
-                    "${members.size} leden. Ze zien elkaars adres en nummer niet: e-mail gaat via Bcc, elke sms apart. Tik op een contact om het toe te voegen.",
+                    "${members.size} leden. Ze zien elkaars adres en nummer niet: e-mail gaat via Bcc${if (BuildConfig.FULL) ", elke sms apart" else ""}. Tik op een contact om het toe te voegen.",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
@@ -166,7 +167,11 @@ fun ContactsScreen(ctx: Ctx) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(p.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
                 p.phones.forEach { number ->
-                    SettingRow(number, "Sms sturen", onClick = { selected = null; ctx.nav.go(Screen.NewSms(number)) })
+                    SettingRow(number, "Sms sturen", onClick = {
+                        selected = null
+                        // Lite has no SMS permission, so the phone's own SMS app takes over.
+                        if (BuildConfig.FULL) ctx.nav.go(Screen.NewSms(number)) else ctx.open(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(number)}")))
+                    })
                     SettingRow("WhatsApp $number", "Opent de officiële WhatsApp-app (nummer met landcode werkt het best)", onClick = {
                         var digits = number.filter { it.isDigit() }
                         if (!number.trim().startsWith("+") && digits.startsWith("06")) digits = "31" + digits.drop(1)
