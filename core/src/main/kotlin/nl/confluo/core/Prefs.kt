@@ -32,6 +32,8 @@ data class Settings(
     val defaultAccount: Long = 0,
     /** Contact groups; membership is stored per contact and never leaves the device. */
     val teams: Set<String> = setOf("Familie", "Vrienden", "Werk"),
+    /** Contacts picked one by one in Lite, as "name<tab>number or address". */
+    val picked: Set<String> = emptySet(),
 )
 
 class Prefs private constructor(context: Context) {
@@ -95,6 +97,7 @@ class Prefs private constructor(context: Context) {
             onboarded = sp.getBoolean("onboarded", d.onboarded),
             defaultAccount = sp.getLong("defaultAccount", d.defaultAccount),
             teams = sp.getStringSet("teams", d.teams)!!.toSet(),
+            picked = sp.getStringSet("picked", d.picked)!!.toSet(),
         )
     }
 
@@ -109,7 +112,7 @@ class Prefs private constructor(context: Context) {
             .putBoolean("silenceBridgedWhenMuted", s.silenceBridgedWhenMuted).putStringSet("bridged", s.bridged)
             .putInt("syncMinutes", s.syncMinutes).putBoolean("autoDownload", s.autoDownload).putBoolean("aiEnabled", s.aiEnabled)
             .putString("aiModel", s.aiModel).putBoolean("onboarded", s.onboarded).putLong("defaultAccount", s.defaultAccount)
-            .putStringSet("teams", s.teams)
+            .putStringSet("teams", s.teams).putStringSet("picked", s.picked)
             .apply()
     }
 

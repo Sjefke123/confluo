@@ -1,10 +1,11 @@
-<!-- "Lite": without SMS and notification access, which some phones refuse to install from outside an app store. -->
+<!-- "Lite": no SMS, notification or address book access. Play Protect blocks the first two for apps installed from a browser. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_MMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
     <application android:label="Confluo Lite" tools:replace="android:label">
         <receiver android:name="nl.confluo.sms.SmsDeliverReceiver" tools:node="remove" />
         <receiver android:name="nl.confluo.sms.SmsReceivedReceiver" tools:node="remove" />

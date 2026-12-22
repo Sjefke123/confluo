@@ -2,6 +2,7 @@ package nl.confluo.app.ui
 
 import nl.confluo.app.BuildConfig
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -90,6 +91,17 @@ private fun resumeTick(): Int {
     return tick
 }
 
+/** Lite may not look up which apps are installed, so it simply tries them. */
+private fun openApp(ctx: Ctx, label: String, intents: List<Intent>) {
+    for (intent in intents) {
+        try {
+            return ctx.activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+    ctx.toast("$label is niet geïnstalleerd")
+}
+
 /** Turns on every installed chat app and opens the one switch that Android only lets the user flip. */
 private fun linkInstalledChats(ctx: Ctx): Boolean {
     val installed = Source.entries.filter { s -> s.bridged && s.bridgePackages.any { ctx.activity.packageManager.getLaunchIntentForPackage(it) != null } }
@@ -126,7 +138,7 @@ fun Onboarding(ctx: Ctx) {
         }
         Button(
             onClick = {
-                val base = if (BuildConfig.FULL) smsPermissions.toList() else listOf(Manifest.permission.READ_CONTACTS)
+                val base = if (BuildConfig.FULL) smsPermissions.toList() else emptyList()
                 val notify = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
                 setUpAll.launch((base + notify).distinct().toTypedArray())
             },
@@ -134,7 +146,7 @@ fun Onboarding(ctx: Ctx) {
         ) { Text("Alles instellen") }
         Text(
             if (BuildConfig.FULL) "Vraagt toegang tot sms, contacten en meldingen en zet je geïnstalleerde chatapps aan. Zet daarna \"Confluo berichtenbrug\" aan in het scherm dat opent."
-            else "Vraagt toegang tot contacten en meldingen. Daarna kun je inloggen bij Discord en e-mail toevoegen.",
+            else "Vraagt alleen of Confluo meldingen mag tonen. Lite leest geen sms, geen andere meldingen en niet je adresboek.",
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp),
         )
         TextButton(onClick = { ctx.prefs.update { it.copy(onboarded = true) }; ctx.nav.go(Screen.Connections) }, modifier = Modifier.fillMaxWidth()) { Text("Zelf kiezen") }
@@ -152,7 +164,7 @@ fun SettingsScreen(ctx: Ctx) {
                     SettingRow(a.label, if (a.error.isEmpty()) a.address else a.error, Icons.Rounded.Mail, { ctx.nav.go(Screen.EditAccount(a.id)) })
                 }
                 SettingRow("Mailaccount toevoegen", icon = Icons.Rounded.Mail, onClick = { ctx.nav.go(Screen.AddAccount) })
-                SettingRow("Koppelingen en status", if (BuildConfig.FULL) "Sms, chatapps, Discord" else "Discord en e-mail", Icons.Rounded.Link, { ctx.nav.go(Screen.Connections) })
+                SettingRow("Koppelingen en status", if (BuildConfig.FULL) "Sms, chatapps, Discord" else "Chatapps, Discord en e-mail", Icons.Rounded.Link, { ctx.nav.go(Screen.Connections) })
             }
             Section("App") {
                 SettingRow("Weergave", "Thema, kleur, lettergrootte, chatbubbels", Icons.Rounded.Palette, { ctx.nav.go(Screen.Appearance) })
@@ -265,8 +277,17 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
         }
         SettingRow("Uitloggen bij alle websites", onClick = { signOutOfWebsites(); ctx.toast("Uitgelogd") })
     }
-    if (!BuildConfig.FULL) Section("Lite-versie") {
-        Text("Sms en chatapps zitten niet in Confluo Lite. E-mail, contacten en teams wel.", modifier = Modifier.padding(16.dp))
+    if (!BuildConfig.FULL) Section("Open je chatapps") {
+        SettingRow("Sms", "Opent je eigen sms-app", Icons.Rounded.Forum, { openApp(ctx, "Sms-app", listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING))) })
+        Source.entries.filter { it.bridged }.forEach { source ->
+            SettingRow(source.label, icon = Icons.Rounded.Forum, onClick = {
+                openApp(ctx, source.label, source.bridgePackages.map { Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(it) })
+            })
+        }
+        Text(
+            "Lite opent deze apps, maar toont hun berichten niet in de Confluo-inbox. Daarvoor is toegang tot sms en meldingen nodig, en die blokkeert Android bij apps uit de browser.",
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
+        )
     }
     if (BuildConfig.FULL) Section("Sms") {
         SettingRow(

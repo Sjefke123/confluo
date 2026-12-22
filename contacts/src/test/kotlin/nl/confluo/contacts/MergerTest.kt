@@ -23,4 +23,12 @@ class MergerTest {
     @Test fun sharedFirstNameIsNotADuplicate() {
         assertEquals(2, Merger.merge(listOf(RawContact("1", "Sam"), RawContact("2", "Sam"))).size)
     }
+
+    @Test fun pickedNumberAndAddressBecomeOnePerson() {
+        val people = Merger.fromPicked(setOf("Sam\t0612345678", "Sam\tsam@example.org", "Noor\t0687654321"))
+        assertEquals(2, people.size)
+        val sam = people.first { it.name == "Sam" }
+        assertEquals(listOf("0612345678"), sam.phones)
+        assertEquals(listOf("sam@example.org"), sam.emails)
+    }
 }

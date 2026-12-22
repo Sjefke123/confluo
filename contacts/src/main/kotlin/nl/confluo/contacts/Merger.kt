@@ -23,6 +23,13 @@ data class Person(
 object Merger {
     fun phoneKey(phone: String) = phone.filter { it.isDigit() }.let { if (it.length >= 9) it.takeLast(9) else it }
 
+    /** Each entry is "name<tab>number or address"; entries with the same name are one person. */
+    fun fromPicked(picked: Set<String>): List<Person> = merge(
+        picked.map { it.substringBefore('\t') to it.substringAfter('\t') }.groupBy({ it.first }, { it.second }).map { (name, values) ->
+            RawContact(name, name, phones = values.filter { '@' !in it }, emails = values.filter { '@' in it })
+        },
+    )
+
     fun merge(raw: List<RawContact>): List<Person> {
         val parent = IntArray(raw.size) { it }
         fun find(i: Int): Int {

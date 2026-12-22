@@ -1,0 +1,10 @@
+<!-- Also used by debug. Lite leaves this out, so it cannot see which chat apps are installed. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.whatsapp" /><package android:name="com.whatsapp.w4b" />
+        <package android:name="org.telegram.messenger" /><package android:name="org.telegram.messenger.web" />
+        <package android:name="org.thoughtcrime.securesms" /><package android:name="com.discord" />
+        <package android:name="com.facebook.orca" /><package android:name="com.instagram.android" />
+        <package android:name="com.Slack" /><package android:name="com.microsoft.teams" />
+    </queries>
+</manifest>

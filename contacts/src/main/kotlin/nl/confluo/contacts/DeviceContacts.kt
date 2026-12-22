@@ -3,6 +3,7 @@ package nl.confluo.contacts
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
@@ -10,6 +11,13 @@ import androidx.core.content.ContextCompat
 
 /** Reads the Android address book, which already contains the contacts synced by Google, Exchange and other accounts. */
 object DeviceContacts {
+    /** Reads the single entry the user chose in the system picker, which needs no permission. */
+    fun readPicked(context: Context, uri: Uri): String? =
+        context.contentResolver.query(uri, arrayOf(ContactsContract.Data.DISPLAY_NAME_PRIMARY, ContactsContract.Data.DATA1), null, null, null)?.use { c ->
+            if (!c.moveToFirst() || c.getString(1).isNullOrBlank()) null
+            else (c.getString(0) ?: c.getString(1)).replace('\t', ' ') + "\t" + c.getString(1)
+        }
+
     fun load(context: Context): List<Person> {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return emptyList()
         class Builder(var name: String = "", var photo: String? = null) {

@@ -2,8 +2,11 @@ package nl.confluo.app.ui
 
 import nl.confluo.app.BuildConfig
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -77,7 +80,7 @@ private fun matches(p: Person, c: Conversation) = c.address.isNotEmpty() && (
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ContactsScreen(ctx: Ctx) {
-    var granted by remember { mutableStateOf(Sms(ctx.activity).granted(Manifest.permission.READ_CONTACTS)) }
+    var granted by remember { mutableStateOf(!BuildConfig.FULL || Sms(ctx.activity).granted(Manifest.permission.READ_CONTACTS)) }
     var people by remember { mutableStateOf<List<Person>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf("Alle") }
@@ -90,7 +93,23 @@ fun ContactsScreen(ctx: Ctx) {
     val byKey = marks.associateBy { it.contactKey }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
-    LaunchedEffect(granted) { if (granted) people = withContext(Dispatchers.IO) { DeviceContacts.load(ctx.activity) } }
+    LaunchedEffect(granted, ctx.settings.picked) {
+        if (granted) people = withContext(Dispatchers.IO) {
+            if (BuildConfig.FULL) DeviceContacts.load(ctx.activity) else Merger.fromPicked(ctx.settings.picked)
+        }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        ctx.run {
+            val entry = withContext(Dispatchers.IO) { DeviceContacts.readPicked(ctx.activity, uri) }
+            if (entry == null) ctx.toast("Dit contact heeft geen nummer of adres") else ctx.prefs.update { it.copy(picked = it.picked + entry) }
+        }
+    }
+    fun pickFrom(type: Uri) = try {
+        pick.launch(Intent(Intent.ACTION_PICK, type))
+    } catch (e: ActivityNotFoundException) {
+        ctx.toast("Geen contacten-app gevonden")
+    }
 
     Page("Contacten") { modifier ->
         if (!granted) {
@@ -100,6 +119,11 @@ fun ContactsScreen(ctx: Ctx) {
             return@Page
         }
         Column(modifier) {
+            if (!BuildConfig.FULL) FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { pickFrom(Phone.CONTENT_URI) }) { Text("+ Telefoonnummer") }
+                Button(onClick = { pickFrom(Email.CONTENT_URI) }) { Text("+ E-mailadres") }
+                Text("Confluo Lite ziet alleen de contacten die je hier kiest.", style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Contact zoeken") }, singleLine = true)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (fixedViews.take(2) + teams + fixedViews.last()).forEach { FilterChip(group == it, { group = it }, { Text(it) }) }
@@ -166,6 +190,10 @@ fun ContactsScreen(ctx: Ctx) {
         ModalBottomSheet(onDismissRequest = { selected = null }) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(p.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
+                if (!BuildConfig.FULL) SettingRow("Uit Confluo verwijderen", "Je adresboek verandert niet", onClick = {
+                    selected = null
+                    ctx.prefs.update { s -> s.copy(picked = s.picked.filterNot { it.substringAfter('\t') in p.phones + p.emails }.toSet()) }
+                })
                 p.phones.forEach { number ->
                     SettingRow(number, "Sms sturen", onClick = {
                         selected = null
