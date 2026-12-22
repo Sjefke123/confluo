@@ -17,6 +17,7 @@
             android:name="nl.confluo.app.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode"
             android:windowSoftInputMode="adjustResize"
             tools:node="replace">
             <intent-filter>

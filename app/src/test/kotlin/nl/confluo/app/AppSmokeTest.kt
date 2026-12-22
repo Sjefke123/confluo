@@ -77,6 +77,20 @@ class AppSmokeTest {
         shot("05-chat")
         back()
 
+        click("Apps")
+        await("Uitloggen bij alle apps")
+        shot("11-apps")
+        click("WhatsApp")
+        // A page without height is what showed as a white screen before. Robolectric's web view never measures
+        // itself, so check the space it gets and that it is told to fill it.
+        rule.waitUntil(10_000) {
+            val space = rule.activity.webApps.sessions[nl.confluo.app.ui.WebService.WHATSAPP]?.container
+            space != null && space.width > 600 && space.height > 1000 &&
+                space.getChildAt(0).layoutParams.let { it.width == android.view.ViewGroup.LayoutParams.MATCH_PARENT && it.height == it.width }
+        }
+        shot("12-webapp")
+        back()
+
         click("Mail")
         await("Nog geen mailaccount")
         shot("06-mail")

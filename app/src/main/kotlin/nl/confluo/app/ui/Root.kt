@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Lock
@@ -66,6 +67,8 @@ import nl.confluo.design.Look
 sealed interface Screen {
     data object Inbox : Screen
     data object Mail : Screen
+    data object WebApps : Screen
+    data class Web(val service: WebService) : Screen
     data object Contacts : Screen
     data object SettingsHome : Screen
     data class Chat(val id: Long) : Screen
@@ -87,7 +90,7 @@ sealed interface Screen {
     data object Backup : Screen
 }
 
-private val tabs = listOf(Screen.Inbox, Screen.Mail, Screen.Contacts, Screen.SettingsHome)
+private val tabs = listOf(Screen.Inbox, Screen.WebApps, Screen.Mail, Screen.Contacts, Screen.SettingsHome)
 
 /** Everything a screen needs. */
 class Ctx(
@@ -185,7 +188,8 @@ private fun Content(ctx: Ctx) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val isTab = nav.current in tabs
     val items = listOf(
-        Triple(Screen.Inbox, Icons.Rounded.Forum, "Inbox"), Triple(Screen.Mail, Icons.Rounded.Mail, "Mail"),
+        Triple(Screen.Inbox, Icons.Rounded.Forum, "Inbox"), Triple(Screen.WebApps, Icons.Rounded.Apps, "Apps"),
+        Triple(Screen.Mail, Icons.Rounded.Mail, "Mail"),
         Triple(Screen.Contacts, Icons.Rounded.Contacts, "Contacten"), Triple(Screen.SettingsHome, Icons.Rounded.Settings, "Instellingen"),
     )
     Scaffold(
@@ -224,6 +228,8 @@ private fun Content(ctx: Ctx) {
 private fun Route(ctx: Ctx, screen: Screen) {
     when (screen) {
         Screen.Inbox -> InboxScreen(ctx)
+        Screen.WebApps -> WebAppsScreen(ctx)
+        is Screen.Web -> WebAppScreen(ctx, screen.service)
         Screen.Mail -> MailScreen(ctx)
         Screen.Contacts -> ContactsScreen(ctx)
         Screen.SettingsHome -> SettingsScreen(ctx)

@@ -6,7 +6,7 @@ Geen advertenties, geen tracking, geen eigen server.
 ## Downloaden (Android 8.0 of nieuwer)
 | Versie | Inhoud |
 |---|---|
-| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite.apk)** | E-mail, gekozen contacten, teams, knoppen naar je chatapps. Leest geen sms, meldingen of adresboek. |
+| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite.apk)** | WhatsApp, Discord, Telegram en meer via hun website in de app, e-mail, gekozen contacten, teams. Leest geen sms, meldingen of adresboek. |
 | **[Confluo volledig](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo.apk)** | Alles, met toegang tot sms en meldingen. |
 
 Zegt je telefoon **"App not installed"** bij de volledige versie? Google Play Protect blokkeert apps die je via een browser
@@ -35,6 +35,7 @@ Blokkeert je netwerk de download van Robolectric, geef dan `-ProbolectricDir=<ma
 | Universele inbox | filters, zoeken, vastzetten, favoriet, archief, prullenbak, verbergen, spam, categorieën |
 | E-mail | IMAP/SMTP, meerdere accounts, mappen, ster, verplaatsen, bijlagen, Cc/Bcc, concepten, gepland verzenden, handtekening |
 | Sms | importeren, ontvangen, versturen, standaard sms-app, antwoorden vanuit de melding |
+| Apps in de app | De officiële websites van WhatsApp, Discord, Telegram, Instagram, Messenger, Outlook en Yahoo; bellen voor zover de website dat ondersteunt. Gmail opent in de browser. Nog niet getest met echte accounts |
 | Chatapps | WhatsApp, Telegram, Signal, Discord, Messenger, Instagram, Slack, Teams via Android-meldingstoegang |
 | Contacten en teams | Android-adresboek, duplicaten samengevoegd, eigen teams, team-mail (Bcc) en team-sms |
 | Privacy | app-vergrendeling, blokkeren van schermafbeeldingen, geen externe inhoud in mail, sleutels in Android Keystore |

@@ -30,6 +30,9 @@ class MainActivity : FragmentActivity() {
     var pending by mutableStateOf<Screen?>(null)
     var oauthResult by mutableStateOf<Uri?>(null)
 
+    /** Websites opened in the Apps tab. */
+    val webApps by lazy { nl.confluo.app.ui.WebApps(this) }
+
     private var leftAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +50,11 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         route(intent)
+    }
+
+    override fun onDestroy() {
+        webApps.closeAll()
+        super.onDestroy()
     }
 
     override fun onStop() {

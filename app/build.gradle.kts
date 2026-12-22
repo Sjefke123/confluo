@@ -18,6 +18,8 @@ android {
         versionCode = 7
         versionName = "0.1.6"
         buildConfigField("boolean", "FULL", "true")
+        // On-device AI is not released yet: it was never run inside the app. Try it with -PlocalAi.
+        buildConfigField("boolean", "LOCAL_AI", providers.gradleProperty("localAi").isPresent.toString())
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {
@@ -50,6 +52,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/DEPENDENCIES") }
     // The AI engine is 20 MB per processor type. Phones are arm64; -Pemulator keeps the x86_64 one for testing.
+    packaging { if (!providers.gradleProperty("localAi").isPresent) jniLibs.excludes += "lib/*/liblitertlm_jni.so" }
     packaging { if (!providers.gradleProperty("emulator").isPresent) jniLibs.excludes += "lib/x86_64/liblitertlm_jni.so"; jniLibs.useLegacyPackaging = true }
     testOptions { unitTests { isIncludeAndroidResources = true } }
     lint { abortOnError = true; warningsAsErrors = false }

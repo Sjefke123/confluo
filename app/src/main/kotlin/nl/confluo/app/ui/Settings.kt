@@ -272,13 +272,7 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
     val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { version++ }
 
     Section("Direct inloggen") {
-        WebService.entries.forEach { service ->
-            SettingRow("Inloggen bij ${service.label}", "Via je eigen browser, met je gewone account", Icons.Rounded.Link, { ctx.openTab(service.url) })
-        }
-        Text(
-            "Ben je in je browser al ingelogd, dan hoef je niets in te vullen. Confluo ziet je wachtwoord en berichten daar niet; uitloggen doe je op de website zelf.",
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
-        )
+        SettingRow("WhatsApp, Discord, Telegram en meer", "Log in en chat binnen Confluo", Icons.Rounded.Link, { ctx.nav.tab(Screen.WebApps) })
     }
     if (!BuildConfig.FULL) Section("Open je chatapps") {
         SettingRow("Sms", "Opent je eigen sms-app", Icons.Rounded.Forum, { openApp(ctx, "Sms-app", listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING))) })
@@ -360,7 +354,7 @@ fun AiScreen(ctx: Ctx) = SettingsPage(ctx, "AI-assistent") {
     Section {
         SwitchRow("AI-assistent gebruiken", ctx.settings.aiEnabled, "Gratis op je telefoon, of betaald via Claude") { v -> ctx.prefs.update { it.copy(aiEnabled = v) } }
     }
-    LocalAiSection(ctx)
+    if (BuildConfig.LOCAL_AI) LocalAiSection(ctx)
     Section("Claude (online, betaald)") {
         SettingRow(if (ctx.settings.localModel.isEmpty()) "✓ Claude is in gebruik" else "Claude gebruiken", "Met je eigen Anthropic API-sleutel", onClick = { ctx.prefs.update { it.copy(localModel = "") } })
         Choice("Model", Assistant.models, ctx.settings.aiModel) { v -> ctx.prefs.update { it.copy(aiModel = v) } }
