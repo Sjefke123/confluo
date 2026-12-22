@@ -3,6 +3,12 @@
 Native Android-app (Kotlin, Jetpack Compose) die sms, e-mail en meldingen van chatapps in één inbox samenbrengt.
 Geen advertenties, geen tracking, geen eigen server.
 
+## Downloaden (Android 8.0 of nieuwer)
+**[Confluo-0.1.0.apk downloaden](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.0.apk)**
+
+Open daarna **Bestanden → Downloads**, tik op het bestand en sta installeren uit die bron toe.
+Niet voor iPhone of computer. Vroege versie: alleen in een emulator (Android 11) gestart, niet op een echt toestel. MMS werkt niet.
+
 ## Bouwen
 JDK 17 of nieuwer en Android SDK 36.
 
