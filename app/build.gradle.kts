@@ -15,8 +15,8 @@ android {
         applicationId = "app.confluo.messenger"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 7
+        versionName = "0.1.6"
         buildConfigField("boolean", "FULL", "true")
     }
     signingConfigs {
@@ -49,6 +49,8 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/DEPENDENCIES") }
+    // The AI engine is 20 MB per processor type. Phones are arm64; -Pemulator keeps the x86_64 one for testing.
+    packaging { if (!providers.gradleProperty("emulator").isPresent) jniLibs.excludes += "lib/x86_64/liblitertlm_jni.so"; jniLibs.useLegacyPackaging = true }
     testOptions { unitTests { isIncludeAndroidResources = true } }
     lint { abortOnError = true; warningsAsErrors = false }
 }
@@ -68,6 +70,7 @@ dependencies {
     implementation(libs.fragment)
     implementation(libs.biometric)
     implementation(libs.work)
+    implementation(libs.litertlm)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.work.testing)

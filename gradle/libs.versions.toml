@@ -1,7 +1,7 @@
 [versions]
 agp = "8.13.0"
-kotlin = "2.2.21"
-ksp = "2.2.21-2.0.4"
+kotlin = "2.3.21"
+ksp = "2.3.16"
 composeBom = "2025.11.01"
 room = "2.8.4"
 coroutines = "1.10.2"
@@ -22,6 +22,7 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 android-mail = { module = "com.sun.mail:android-mail", version = "1.6.7" }
 android-activation = { module = "com.sun.mail:android-activation", version = "1.6.7" }
+litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.19.1" }
 json = { module = "org.json:json", version = "20250517" }
 junit = { module = "junit:junit", version = "4.13.2" }
 greenmail = { module = "com.icegreen:greenmail", version = "1.6.15" }

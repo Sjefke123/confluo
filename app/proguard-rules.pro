@@ -6,3 +6,7 @@
 -dontwarn java.beans.**
 -dontwarn javax.security.sasl.**
 -dontwarn org.ietf.jgss.**
+
+# The on-device AI engine is called from native code.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**

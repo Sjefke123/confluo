@@ -21,4 +21,15 @@ class AssistantTest {
     @Test(expected = IllegalStateException::class) fun surfacesRefusals() {
         Assistant.parse("""{"stop_reason":"refusal","content":[]}""")
     }
+
+    @Test fun longTextKeepsStartAndMostRecentPart() {
+        val short = Assistant.shorten("a".repeat(5000) + "b".repeat(5000), 4000)
+        org.junit.Assert.assertTrue(short.startsWith("a") && short.endsWith("b") && short.length < 4100)
+        org.junit.Assert.assertEquals("kort", Assistant.shorten("kort"))
+    }
+
+    @Test fun thinkingIsNotShown() {
+        org.junit.Assert.assertEquals("Ja.", Assistant.answerOnly("<think>\nhm\n</think>\n\nJa."))
+        org.junit.Assert.assertEquals("Ja.", Assistant.answerOnly("Ja."))
+    }
 }

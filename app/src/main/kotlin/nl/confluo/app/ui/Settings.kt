@@ -358,10 +358,14 @@ fun AiScreen(ctx: Ctx) = SettingsPage(ctx, "AI-assistent") {
     var key by remember { mutableStateOf("") }
     var stored by remember { mutableStateOf(ctx.vault.get("ai.key") != null) }
     Section {
-        SwitchRow("AI-assistent gebruiken", ctx.settings.aiEnabled, "Betaalde dienst met je eigen Anthropic API-sleutel") { v -> ctx.prefs.update { it.copy(aiEnabled = v) } }
+        SwitchRow("AI-assistent gebruiken", ctx.settings.aiEnabled, "Gratis op je telefoon, of betaald via Claude") { v -> ctx.prefs.update { it.copy(aiEnabled = v) } }
+    }
+    LocalAiSection(ctx)
+    Section("Claude (online, betaald)") {
+        SettingRow(if (ctx.settings.localModel.isEmpty()) "✓ Claude is in gebruik" else "Claude gebruiken", "Met je eigen Anthropic API-sleutel", onClick = { ctx.prefs.update { it.copy(localModel = "") } })
         Choice("Model", Assistant.models, ctx.settings.aiModel) { v -> ctx.prefs.update { it.copy(aiModel = v) } }
         Text(
-            "Er wordt alleen iets verstuurd als je zelf een AI-actie kiest en bevestigt. De assistent kan niets versturen. " +
+            "Er wordt alleen iets naar Claude verstuurd als je zelf een AI-actie kiest en bevestigt. De assistent kan niets versturen. " +
                 "Anthropic bewaart verzoeken aan Claude Opus 5.6 30 dagen.",
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
         )

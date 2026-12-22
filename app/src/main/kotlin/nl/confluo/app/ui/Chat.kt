@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import nl.confluo.app.LocalAi
 import nl.confluo.ai.Assistant
 import nl.confluo.ai.Task
 import nl.confluo.bridge.Bridge
@@ -65,6 +66,7 @@ import nl.confluo.sms.Sms
 @Composable
 fun AiButton(ctx: Ctx, tasks: List<Task>, content: () -> String, onUse: ((String) -> Unit)? = null) {
     if (!ctx.settings.aiEnabled) return
+    val local = LocalAi.models.firstOrNull { it.id == ctx.settings.localModel }
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Task?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -78,21 +80,28 @@ fun AiButton(ctx: Ctx, tasks: List<Task>, content: () -> String, onUse: ((String
         AlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text(task.label) },
-            text = { Text("Deze tekst wordt naar de Claude API van Anthropic gestuurd, op kosten van jouw API-sleutel.") },
+            text = {
+                Text(
+                    if (local == null) "Deze tekst wordt naar de Claude API van Anthropic gestuurd, op kosten van jouw API-sleutel."
+                    else "${local.label} verwerkt dit op je telefoon; er wordt niets verstuurd. Dit kan even duren. Lange teksten worden ingekort.",
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
                     busy = true
                     ctx.run {
                         try {
-                            val key = ctx.vault.get("ai.key") ?: error("Voeg eerst een API-sleutel toe bij Instellingen › AI")
                             val text = content().also { require(it.isNotBlank()) { "Er is nog geen tekst" } }
-                            result = task to withContext(Dispatchers.IO) { Assistant.run(key, ctx.settings.aiModel, task, text) }
+                            result = task to if (local != null) LocalAi(ctx.activity).run(local, task, text) else {
+                                val key = ctx.vault.get("ai.key") ?: error("Kies een lokaal model of voeg een API-sleutel toe bij Instellingen › AI")
+                                withContext(Dispatchers.IO) { Assistant.run(key, ctx.settings.aiModel, task, text) }
+                            }
                         } finally {
                             busy = false
                         }
                     }
-                }) { Text("Versturen") }
+                }) { Text(if (local == null) "Versturen" else "Starten") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annuleren") } },
         )
