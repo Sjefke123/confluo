@@ -1,1 +1,55 @@
-# confluo
+# Confluo
+
+Native Android-app (Kotlin, Jetpack Compose) die sms, e-mail en meldingen van chatapps in één inbox samenbrengt.
+Geen advertenties, geen tracking, geen eigen server.
+
+## Bouwen
+JDK 17 of nieuwer en Android SDK 36.
+
+    ./gradlew test                  # unit-, mail- en schermtests
+    ./gradlew assembleRelease       # app/build/outputs/apk/release/
+
+Ondertekenen: zet `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) in de hoofdmap. Niet committen.
+Blokkeert je netwerk de download van Robolectric, geef dan `-ProbolectricDir=<map met android-all-jar>` mee.
+
+## Modules
+`app` (schermen, mailsync, back-up) · `core` (model, database, instellingen, sleutelkluis, meldingen) · `design` ·
+`mail` (IMAP/SMTP, OAuth2) · `sms` · `bridge` (meldingentoegang) · `contacts` · `discord` · `ai` · `backup`
+
+## Werkt
+| Onderdeel | Hoe |
+|---|---|
+| Universele inbox | filters, zoeken, vastzetten, favoriet, archief, prullenbak, verbergen, spam, categorieën |
+| E-mail | IMAP/SMTP, meerdere accounts, mappen, ster, verplaatsen, bijlagen, Cc/Bcc, concepten, gepland verzenden, handtekening |
+| Sms | importeren, ontvangen, versturen, standaard sms-app, antwoorden vanuit de melding |
+| Chatapps | WhatsApp, Telegram, Signal, Discord, Messenger, Instagram, Slack, Teams via Android-meldingstoegang |
+| Contacten en teams | Android-adresboek, duplicaten samengevoegd, eigen teams, team-mail (Bcc) en team-sms |
+| Privacy | app-vergrendeling, blokkeren van schermafbeeldingen, geen externe inhoud in mail, sleutels in Android Keystore |
+| Back-up | versleuteld exportbestand (AES-256-GCM), zonder wachtwoorden en tokens |
+
+## Heeft iets van jou nodig
+| Onderdeel | Wat |
+|---|---|
+| Gmail, Yahoo, iCloud | app-wachtwoord |
+| Outlook / Microsoft 365 | gratis eigen app-registratie in Microsoft Entra (client-ID, redirect `confluo://oauth`) |
+| Discord profiel en servers | gratis eigen Discord-applicatie (public client, zelfde redirect) |
+| AI-assistent | eigen Anthropic API-sleutel (betaald) |
+
+## Kan niet door beperkingen van het platform
+- Persoonlijke WhatsApp-, Signal-, Messenger- en Instagram-chats via een API. Via meldingen: alleen nieuwe berichten,
+  geen geschiedenis en geen media, en antwoorden alleen zolang de app een antwoordactie meegeeft.
+- Discord-DM's of kanalen lezen of sturen met een gebruikersaccount (self-bots zijn verboden).
+- Proton Mail: IMAP loopt via Proton Mail Bridge, die niet op Android draait.
+- RCS: geen toegang voor apps van derden.
+
+## Nog niet gebouwd
+- MMS en groeps-mms. **Als Confluo de standaard sms-app is, gaan mms-berichten verloren.**
+- Eigen Confluo-account (Google-/Apple-login, passkeys, 2FA) en synchronisatie tussen apparaten: vereist een server.
+- WhatsApp Business Cloud API, Telegram (TDLib), Slack- en Teams-API's.
+- Directe push voor e-mail (nu elke 15 minuten of handmatig), OAuth voor Gmail, HTML-editor, mailfilters/regels,
+  automatische downloads, eigen achtergronden, blur-effecten, Engelse vertaling.
+
+## Getest
+Unit-tests, de mailclient tegen een lokale IMAP/SMTP-server en een doorloop van de schermen in Robolectric.
+**Niet getest op een echt toestel of emulator**, en niet tegen echte Gmail-, Outlook- of Discord-accounts.
+Sms, meldingentoegang, Keystore en biometrie zijn alleen op een toestel te controleren.

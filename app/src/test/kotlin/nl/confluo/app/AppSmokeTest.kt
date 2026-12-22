@@ -1,0 +1,109 @@
+package nl.confluo.app
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import nl.confluo.core.Inbox
+import nl.confluo.core.Message
+import nl.confluo.core.Prefs
+import nl.confluo.core.Source
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+class TestApp : ConfluoApp() {
+    override fun onCreate() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(this)
+        super.onCreate()
+    }
+}
+
+/**
+ * Starts the real activity on a simulated Android and walks through the screens.
+ * The messages inserted here exist only inside this test.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi", application = TestApp::class)
+class AppSmokeTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    private fun await(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun click(text: String) {
+        await(text)
+        rule.onAllNodesWithText(text)[0].performClick()
+    }
+
+    private fun back() = rule.onNodeWithContentDescription("Terug").performClick()
+
+    @Test fun walksThroughTheApp() {
+        val context = rule.activity.applicationContext
+        Prefs.get(context).update { it.copy(theme = "light", onboarded = false, animations = false) }
+        await("Welkom bij Confluo")
+        shot("01-welkom")
+        rule.onNodeWithText("Later").performScrollTo().performClick()
+        await("Niets te zien")
+        shot("02-lege-inbox")
+
+        runBlocking {
+            val inbox = Inbox(context)
+            val now = System.currentTimeMillis()
+            inbox.add(Source.SMS, 0, "612345678", "Testcontact A", "+31612345678",
+                Message(conversationId = 0, externalId = "1", sender = "Testcontact A", body = "Dit is een testbericht voor de schermtest.", time = now))
+            inbox.add(Source.WHATSAPP, 0, "t2", "Testgroep", "com.whatsapp",
+                Message(conversationId = 0, externalId = "2", sender = "Testcontact B", body = "Tweede testbericht.", time = now - 60_000), isGroup = true)
+        }
+        await("Testcontact A")
+        shot("03-inbox")
+        Prefs.get(context).update { it.copy(theme = "amoled") }
+        shot("04-inbox-amoled")
+        click("Testcontact A")
+        await("Bericht via SMS")
+        shot("05-chat")
+        back()
+
+        click("Mail")
+        await("Nog geen mailaccount")
+        shot("06-mail")
+        click("Account toevoegen")
+        await("App-wachtwoord")
+        shot("07-account-toevoegen")
+        back()
+
+        org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.READ_CONTACTS)
+        click("Contacten")
+        // The "new team" dialog is not exercised: a dialog with a text field never becomes idle under Robolectric.
+        Prefs.get(context).update { it.copy(teams = it.teams + "Voetbal") }
+        await("Voetbal")
+        rule.onNodeWithText("Voetbal").performScrollTo().performClick()
+        await("E-mail team (Bcc)")
+        shot("10-team")
+        click("Instellingen")
+        await("Weergave")
+        shot("08-instellingen")
+        for ((entry, expected) in listOf(
+            "Weergave" to "Accentkleur", "Privacy en beveiliging" to "App-vergrendeling", "Meldingen en synchronisatie" to "Stille uren",
+            "AI-assistent" to "Model", "Back-up en export" to "Back-up maken", "Koppelingen en status" to "Meldingstoegang",
+        )) {
+            rule.onNodeWithText(entry).performScrollTo().performClick()
+            await(expected)
+            if (entry == "Koppelingen en status") shot("09-koppelingen")
+            back()
+        }
+    }
+}
