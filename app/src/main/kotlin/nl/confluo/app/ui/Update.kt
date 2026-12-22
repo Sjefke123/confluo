@@ -1,55 +1,72 @@
 package nl.confluo.app.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import nl.confluo.app.BuildConfig
+import nl.confluo.app.Release
+import nl.confluo.app.UpdateState
+import nl.confluo.app.Updater
 import nl.confluo.design.SettingRow
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
-private const val RELEASES = "https://github.com/Sjefke123/confluo/raw/main/releases"
-
-/** Checks only when tapped. The browser downloads the APK and Android asks before installing it. */
+/** Checks, downloads and installs without leaving the app. */
 @Composable
 fun UpdateRow(ctx: Ctx) {
-    var status by rememberSaveable { mutableStateOf("Versie ${BuildConfig.VERSION_NAME}. Tik om te controleren") }
-    var download by rememberSaveable { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    val state by Updater.state.collectAsState()
+    var waiting by remember { mutableStateOf<Release?>(null) }
+    val app = ctx.activity.applicationContext
 
-    SettingRow(if (download.isEmpty()) "Controleren op updates" else "Update downloaden", status, Icons.Rounded.SystemUpdate, {
-        if (download.isNotEmpty()) ctx.openUrl(download)
-        else scope.launch {
-            status = "Bezig met controleren…"
-            val latest = runCatching { withContext(Dispatchers.IO) { fetchLatest() } }.getOrNull()
-            status = when {
-                latest == null -> "Controleren mislukt. Is er internet?"
-                latest.getInt("versionCode") <= BuildConfig.VERSION_CODE -> "Je hebt de nieuwste versie (${BuildConfig.VERSION_NAME})"
-                else -> {
-                    download = "$RELEASES/" + latest.getString(if (BuildConfig.FULL) "full" else "lite")
-                    "Versie ${latest.getString("versionName")} staat klaar. Tik om te downloaden"
-                }
-            }
+    fun start(release: Release) {
+        ctx.appScope.launch { Updater.downloadAndInstall(app, release) }
+    }
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val release = waiting
+        waiting = null
+        if (release != null && app.packageManager.canRequestPackageInstalls()) start(release)
+        else ctx.toast("Zonder deze toestemming kan Confluo zichzelf niet bijwerken")
+    }
+    fun install(release: Release) {
+        if (app.packageManager.canRequestPackageInstalls()) return start(release)
+        waiting = release
+        runCatching { allow.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }
+            .onFailure { ctx.toast("Sta bij de instellingen van je telefoon toe dat Confluo apps installeert") }
+    }
+
+    val s = state
+    val release = (s as? UpdateState.Available)?.release ?: (s as? UpdateState.Failed)?.release
+    val busy = s is UpdateState.Checking || s is UpdateState.Downloading || s is UpdateState.Installing
+    val text = when (s) {
+        UpdateState.Idle -> "Versie ${BuildConfig.VERSION_NAME}. Tik om te controleren"
+        UpdateState.Checking -> "Bezig met controleren…"
+        UpdateState.Latest -> "Je hebt de nieuwste versie (${BuildConfig.VERSION_NAME})"
+        is UpdateState.Available -> "Versie ${s.release.versionName} staat klaar. Tik om te installeren"
+        is UpdateState.Downloading -> "Downloaden… ${s.percent}%"
+        UpdateState.Installing -> "Installeren… Confluo sluit zo even; open hem daarna opnieuw"
+        is UpdateState.Failed -> s.reason
+    }
+    SettingRow(if (release == null) "Controleren op updates" else "Nu bijwerken", text, Icons.Rounded.SystemUpdate, {
+        when {
+            // Installing stays tappable: closing Android's question with the back button is not always reported.
+            busy && s !is UpdateState.Installing -> Unit
+            release != null -> install(release)
+            else -> ctx.appScope.launch { Updater.check() }
         }
     })
-}
-
-private fun fetchLatest(): JSONObject {
-    val connection = URL("$RELEASES/version.json").openConnection() as HttpURLConnection
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 15_000
-    try {
-        return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-    } finally {
-        connection.disconnect()
-    }
+    if (s is UpdateState.Downloading) LinearProgressIndicator({ s.percent / 100f }, Modifier.fillMaxWidth().padding(16.dp))
 }

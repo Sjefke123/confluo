@@ -35,7 +35,8 @@ Blokkeert je netwerk de download van Robolectric, geef dan `-ProbolectricDir=<ma
 | Universele inbox | filters, zoeken, vastzetten, favoriet, archief, prullenbak, verbergen, spam, categorieën |
 | E-mail | IMAP/SMTP, meerdere accounts, mappen, ster, verplaatsen, bijlagen, Cc/Bcc, concepten, gepland verzenden, handtekening |
 | Sms | importeren, ontvangen, versturen, standaard sms-app, antwoorden vanuit de melding |
-| Apps in de app | De officiële websites van WhatsApp, Discord, Telegram, Instagram, Messenger, Outlook en Yahoo; bellen voor zover de website dat ondersteunt. Gmail opent in de browser. Nog niet getest met echte accounts |
+| Apps in de app | De officiële websites van WhatsApp, Discord, Telegram, Instagram, Messenger, Outlook en Yahoo; bellen voor zover de website dat ondersteunt. Gmail opent in de browser. Meldingen van die websites komen in de inbox zolang Confluo open is |
+| Bijwerken | Instellingen › Controleren op updates: downloadt, controleert (SHA-256) en installeert in de app, alleen na een tik |
 | Chatapps | WhatsApp, Telegram, Signal, Discord, Messenger, Instagram, Slack, Teams via Android-meldingstoegang |
 | Contacten en teams | Android-adresboek, duplicaten samengevoegd, eigen teams, team-mail (Bcc) en team-sms |
 | Privacy | app-vergrendeling, blokkeren van schermafbeeldingen, geen externe inhoud in mail, sleutels in Android Keystore |

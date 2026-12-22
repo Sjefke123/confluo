@@ -3,11 +3,12 @@ package nl.confluo.app.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
-import android.os.Message
+import android.os.Message as OsMessage
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
@@ -26,23 +27,34 @@ import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,37 +72,116 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import nl.confluo.app.BuildConfig
+import nl.confluo.app.ConfluoApp
 import nl.confluo.app.MainActivity
+import nl.confluo.app.R
+import nl.confluo.bridge.Bridge
+import nl.confluo.core.Inbox
+import nl.confluo.core.Message
+import nl.confluo.core.Prefs
 import nl.confluo.design.EmptyState
 import nl.confluo.design.Section
 import nl.confluo.design.SettingRow
+import nl.confluo.design.tap
+import org.json.JSONObject
+
+/** Marks conversations in the inbox that came from the Apps tab. */
+const val WEB_ADDRESS = "web"
 
 /** The opened web apps. They stay loaded while Confluo is open, so switching does not sign out, reload or end a call. */
 class WebApps(private val activity: MainActivity) {
     val sessions = mutableStateMapOf<WebService, WebSession>()
+    val unread get() = sessions.values.sumOf { it.unread }
+    private val saved = activity.getSharedPreferences("webapps", Context.MODE_PRIVATE)
+    private val recent = HashMap<String, Long>()
+    private val lock = Mutex()
 
-    fun open(service: WebService) = sessions.getOrPut(service) { WebSession(activity, service) }
+    fun open(service: WebService) = sessions.getOrPut(service) {
+        remember(service, true)
+        WebSession(activity, service, saved.getBoolean("large.${service.name}", false))
+    }
 
-    fun close(service: WebService) {
+    /** Loads the apps that were in use last time, so new messages arrive without opening each app first. */
+    fun resume() = WebService.entries.filter { it.inApp && it.name in used() }.forEach(::open)
+
+    /** Closes the page; [forget] also stops it from being loaded at the next start. */
+    fun close(service: WebService, forget: Boolean = false) {
+        if (forget) remember(service, false)
         sessions.remove(service)?.destroy()
+    }
+
+    fun setLarge(service: WebService, large: Boolean) {
+        saved.edit { putBoolean("large.${service.name}", large) }
+        sessions[service]?.enlarge(large)
+    }
+
+    private fun used() = saved.getStringSet("used", null).orEmpty()
+
+    private fun remember(service: WebService, use: Boolean) = saved.edit { putStringSet("used", if (use) used() + service.name else used() - service.name) }
+
+    /** Puts a notification from a site in the inbox. */
+    fun received(service: WebService, title: String, body: String) {
+        val source = service.source ?: return
+        // The full version already gets these messages from the phone's own notifications.
+        if (BuildConfig.FULL && Bridge.hasAccess(activity) && source.name in Prefs.get(activity).current.bridged) return
+        if (title.isBlank()) return
+        val now = System.currentTimeMillis()
+        val id = "${service.name}:$title:$body"
+        // Sites sometimes show the same notification twice in a row.
+        if (now - (recent[id] ?: 0) < 3_000) return
+        recent.values.removeAll { now - it > 60_000 }
+        recent[id] = now
+        val app = activity.applicationContext
+        (activity.application as ConfluoApp).scope.launch {
+            lock.withLock {
+                val name = title.take(200)
+                Inbox(app).add(
+                    source, 0, "web:$name", name, WEB_ADDRESS,
+                    Message(conversationId = 0, externalId = "web:$now:${body.hashCode()}", sender = name, body = body.ifBlank { "Nieuw bericht" }.take(4_000), time = now),
+                    isGroup = service == WebService.DISCORD && "(#" in name,
+                )
+            }
+        }
     }
 
     fun closeAll() = sessions.keys.toList().forEach(::close)
 
     fun signOutEverywhere() {
         closeAll()
+        saved.edit { remove("used") }
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
     }
 }
 
-/** One website. Confluo shows it and does not read or change what is on it, apart from the unread number in the title. */
-class WebSession(private val activity: MainActivity, val service: WebService) {
+/**
+ * One website. Confluo does not read or change what is on the page. It uses only the unread number in the title and
+ * the notifications that the site shows itself.
+ */
+class WebSession(private val activity: MainActivity, val service: WebService, large: Boolean) {
+    /** Normal text size with sideways scrolling, instead of the whole computer page scaled down. */
+    var large by mutableStateOf(large)
+        private set
+
     var progress by mutableFloatStateOf(0f)
         private set
     var unread by mutableIntStateOf(0)
@@ -110,7 +201,34 @@ class WebSession(private val activity: MainActivity, val service: WebService) {
     val container = FrameLayout(activity)
     private val popups = ArrayDeque<WebView>()
     private var fullscreen: Pair<View, WebChromeClient.CustomViewCallback>? = null
-    private val main = create().also { it.loadUrl(service.url) }
+    private val main = create().also {
+        listen(it)
+        it.loadUrl(service.url)
+    }
+
+    @SuppressLint("RequiresFeature")
+    private fun listen(web: WebView) {
+        if (service.source == null) return
+        runCatching {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+            WebViewCompat.addWebMessageListener(web, "confluo", service.origins) { _, message, origin, isMainFrame, _ ->
+                if (!isMainFrame || !service.owns(origin.toString())) return@addWebMessageListener
+                val json = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull() ?: return@addWebMessageListener
+                activity.webApps.received(service, json.optString("title"), json.optString("body"))
+            }
+            val script = activity.resources.openRawResource(R.raw.web_notifications).bufferedReader().use { it.readText() }
+            WebViewCompat.addDocumentStartJavaScript(web, script, service.origins)
+        }
+    }
+
+    /** Goes to the chat of an earlier notification, if the site still knows it. */
+    fun openChat(title: String) = main.evaluateJavascript("window.confluoOpen && confluoOpen(${JSONObject.quote(title)})", null)
+
+    fun enlarge(value: Boolean) {
+        large = value
+        main.settings.useWideViewPort = !value
+        reload()
+    }
 
     // Without a fixed size the page gets height 0, and sites that fill the screen stay white.
     private fun show(view: View) = container.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -125,7 +243,7 @@ class WebSession(private val activity: MainActivity, val service: WebService) {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             mediaPlaybackRequiresUserGesture = false
             setSupportMultipleWindows(true)
-            useWideViewPort = true
+            useWideViewPort = !large
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
@@ -246,7 +364,7 @@ class WebSession(private val activity: MainActivity, val service: WebService) {
             if (needed.isEmpty() || ask == null || !service.owns(request.origin.toString())) request.deny() else ask(request, needed)
         }
 
-        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, result: Message): Boolean {
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, result: OsMessage): Boolean {
             if (!isUserGesture) return false
             val popup = create()
             popups.addLast(popup)
@@ -269,29 +387,46 @@ class WebSession(private val activity: MainActivity, val service: WebService) {
     }
 }
 
+/** Round letter icon in the colour of the service, with its unread number. */
+@Composable
+private fun ServiceIcon(service: WebService, unread: Int, size: Int = 44, selected: Boolean = true) {
+    BadgedBox({ if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) {
+        val color = Color(service.color)
+        Box(Modifier.size(size.dp).clip(CircleShape).background(if (selected) color else color.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+            Text(service.label.take(1), color = if (selected) Color.White else color, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 @Composable
 fun WebAppsScreen(ctx: Ctx) {
     var confirm by remember { mutableStateOf(false) }
     val apps = ctx.activity.webApps
     Page("Apps") { modifier ->
         Column(modifier.verticalScroll(rememberScrollState())) {
-            Section("In Confluo") {
-                WebService.entries.forEach { service ->
-                    SettingRow(
-                        service.label, service.note, if (service.inApp) Icons.Rounded.Language else Icons.AutoMirrored.Rounded.OpenInNew,
-                        { if (service.inApp) ctx.nav.go(Screen.Web(service)) else ctx.openTab(service.url) },
-                    ) {
-                        val unread = apps.sessions[service]?.unread ?: 0
-                        if (unread > 0) Badge { Text("$unread") }
+            for ((title, services) in listOf("Chats" to WebService.entries.filter { it.source != null }, "E-mail" to WebService.entries.filter { it.source == null })) {
+                Section(title) {
+                    services.forEach { service ->
+                        Row(
+                            Modifier.fillMaxWidth().tap { if (service.inApp) ctx.nav.go(Screen.Web(service)) else ctx.openTab(service.url) }.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            ServiceIcon(service, apps.sessions[service]?.unread ?: 0)
+                            Column(Modifier.weight(1f)) {
+                                Text(service.label, style = MaterialTheme.typography.titleMedium)
+                                Text(service.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }
             Text(
-                "Dit zijn de officiële websites. Je logt één keer in en blijft ingelogd. Houd Confluo open tijdens een gesprek. " +
-                    "Meldingen van nieuwe berichten blijven van de gewone app van WhatsApp, Discord en de andere komen.",
-                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                "Nieuwe berichten komen ook in je inbox zolang Confluo open is. Bellen werkt waar WhatsApp, Discord en de andere dat " +
+                    "in hun webversie toestaan; houd Confluo dan open.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            Section { SettingRow("Uitloggen bij alle apps", "Wist de inloggegevens van deze websites in Confluo", Icons.AutoMirrored.Rounded.Logout, { confirm = true }) }
+            Section { SettingRow("Uitloggen bij alle apps", "Wist de inloggegevens van deze apps in Confluo", Icons.AutoMirrored.Rounded.Logout, { confirm = true }) }
         }
     }
     if (confirm) AlertDialog(
@@ -304,7 +439,7 @@ fun WebAppsScreen(ctx: Ctx) {
 }
 
 @Composable
-fun WebAppScreen(ctx: Ctx, service: WebService) {
+fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "") {
     val apps = ctx.activity.webApps
     val session = apps.sessions[service]
     var files by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -330,7 +465,8 @@ fun WebAppScreen(ctx: Ctx, service: WebService) {
     }
 
     DisposableEffect(service) {
-        apps.open(service)
+        val opened = apps.open(service)
+        if (chat.isNotEmpty()) opened.openChat(chat)
         onDispose { }
     }
     DisposableEffect(session) {
@@ -357,16 +493,11 @@ fun WebAppScreen(ctx: Ctx, service: WebService) {
     }
     BackHandler(session != null && (session.layers > 0 || session.canGoBack)) { session?.back() }
 
-    Page(
-        service.label, back = ctx.nav::back,
-        actions = {
-            IconButton(onClick = { session?.reload() ?: apps.open(service) }) { Icon(Icons.Rounded.Refresh, "Vernieuwen") }
-            IconButton(onClick = { ctx.openTab(service.url) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open in browser") }
-        },
-    ) { modifier ->
-        Box(modifier.imePadding()) {
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             if (session == null) {
-                EmptyState(Icons.Rounded.CloudOff, "${service.label} is gestopt", "De pagina is afgesloten.") {
+                EmptyState(Icons.Rounded.CloudOff, "${service.label} is gestopt", "Open hem opnieuw om verder te gaan.") {
                     Button(onClick = { apps.open(service) }) { Text("Opnieuw openen") }
                 }
             } else {
@@ -381,6 +512,39 @@ fun WebAppScreen(ctx: Ctx, service: WebService) {
                         Button(onClick = session::reload) { Text("Opnieuw proberen") }
                     }
                 } else if (session.progress < 1f) LinearProgressIndicator({ session.progress }, Modifier.fillMaxWidth())
+            }
+        }
+        // More room for the chat while typing.
+        if (!typing) AppStrip(ctx, service, session)
+    }
+}
+
+/** Switches between the apps, in place of a browser bar. */
+@Composable
+private fun AppStrip(ctx: Ctx, current: WebService, session: WebSession?) {
+    val apps = ctx.activity.webApps
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = ctx.nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Terug") }
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            WebService.entries.filter { it.inApp }.forEach { service ->
+                IconButton(onClick = { if (service != current) ctx.nav.replace(Screen.Web(service)) }, modifier = Modifier.size(48.dp).semantics { contentDescription = service.label }) {
+                    ServiceIcon(service, apps.sessions[service]?.unread ?: 0, 34, service == current)
+                }
+            }
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Meer") }
+            DropdownMenu(menu, { menu = false }) {
+                if (session != null && current.desktop) DropdownMenuItem(
+                    { Text(if (session.large) "Hele scherm tonen" else "Grotere tekst") }, onClick = { menu = false; apps.setLarge(current, !session.large) },
+                )
+                DropdownMenuItem({ Text("Vernieuwen") }, onClick = { menu = false; session?.reload() ?: apps.open(current) })
+                DropdownMenuItem({ Text("Openen in browser") }, onClick = { menu = false; ctx.openTab(current.url) })
+                DropdownMenuItem({ Text("Afsluiten") }, onClick = { menu = false; ctx.nav.back(); apps.close(current, forget = true) })
             }
         }
     }

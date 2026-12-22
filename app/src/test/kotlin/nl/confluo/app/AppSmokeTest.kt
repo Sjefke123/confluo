@@ -89,6 +89,22 @@ class AppSmokeTest {
                 space.getChildAt(0).layoutParams.let { it.width == android.view.ViewGroup.LayoutParams.MATCH_PARENT && it.height == it.width }
         }
         shot("12-webapp")
+        rule.runOnIdle {
+            // Sites sometimes repeat a notification; it must arrive once.
+            repeat(2) { rule.activity.webApps.received(nl.confluo.app.ui.WebService.DISCORD, "Testcontact C (#testkanaal)", "Derde testbericht") }
+        }
+        back()
+        click("Inbox")
+        await("Testcontact C")
+        runBlocking {
+            val store = nl.confluo.core.ConfluoDb.get(context).store()
+            val chat = store.findConversation(Source.DISCORD, 0, "web:Testcontact C (#testkanaal)")!!
+            org.junit.Assert.assertEquals(1, chat.unread)
+            org.junit.Assert.assertTrue(chat.isGroup)
+        }
+        click("Testcontact C (#testkanaal)")
+        await("Antwoorden of bellen in Discord")
+        shot("13-chat-uit-app")
         back()
 
         click("Mail")

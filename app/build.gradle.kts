@@ -15,8 +15,8 @@ android {
         applicationId = "app.confluo.messenger"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.1.6"
+        versionCode = 8
+        versionName = "0.1.7"
         buildConfigField("boolean", "FULL", "true")
         // On-device AI is not released yet: it was never run inside the app. Try it with -PlocalAi.
         buildConfigField("boolean", "LOCAL_AI", providers.gradleProperty("localAi").isPresent.toString())
@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.fragment)
     implementation(libs.biometric)
     implementation(libs.work)
+    implementation(libs.webkit)
     implementation(libs.litertlm)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

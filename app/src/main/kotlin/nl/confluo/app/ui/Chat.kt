@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Call
 import android.net.Uri
 import android.content.Intent
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -159,6 +160,8 @@ fun ChatScreen(ctx: Ctx, id: Long) {
         }
     }
     val askSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) send() else ctx.toast("Zonder toestemming kan Confluo niet versturen") }
+    // Messages that came in through the Apps tab are answered there.
+    val web = if (c.address == WEB_ADDRESS) WebService.entries.firstOrNull { it.source == c.source } else null
     val canReply = c.source == Source.SMS && c.address.isNotEmpty() || c.source.bridged && Bridge.canReply(id)
 
     Page(
@@ -172,7 +175,7 @@ fun ChatScreen(ctx: Ctx, id: Long) {
                 }
             }
             if (c.source.bridged) {
-                IconButton(onClick = { if (!Bridge.open(ctx.activity, id, c.source)) ctx.toast("${c.source.label} is niet geïnstalleerd") }) {
+                IconButton(onClick = { if (web != null) ctx.nav.go(Screen.Web(web, c.title)) else if (!Bridge.open(ctx.activity, id, c.source)) ctx.toast("${c.source.label} is niet geïnstalleerd") }) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open in ${c.source.label}")
                 }
             }
@@ -185,6 +188,9 @@ fun ChatScreen(ctx: Ctx, id: Long) {
                 }
             }
             when {
+                web != null -> Button(
+                    onClick = { ctx.nav.go(Screen.Web(web, c.title)) }, modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
+                ) { Text("Antwoorden of bellen in ${web.label}") }
                 c.source == Source.EMAIL -> TextButton(
                     onClick = {
                         val last = messages.lastOrNull() ?: return@TextButton

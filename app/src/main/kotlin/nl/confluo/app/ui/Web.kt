@@ -3,6 +3,7 @@ package nl.confluo.app.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import nl.confluo.core.Source
 
 /** Official websites with their own sign-in. */
 enum class WebService(
@@ -14,20 +15,27 @@ enum class WebService(
     val desktop: Boolean = false,
     /** Google refuses its sign-in inside other apps, so that one opens in the browser. */
     val inApp: Boolean = true,
-    val note: String = "Chatten en bellen voor zover de website dat kan",
+    val note: String = "Chats, groepen en bellen",
+    /** Where its new messages go in the inbox; null for mail sites. */
+    val source: Source? = null,
 ) {
     WHATSAPP(
         "WhatsApp", "https://web.whatsapp.com/", listOf("whatsapp.com", "whatsapp.net"), desktop = true,
-        note = "Kies op de pagina ‘Inloggen met telefoonnummer’ en vul de code in WhatsApp in bij Gekoppelde apparaten",
+        note = "Chats, groepen en bellen. Eerste keer: kies ‘Inloggen met telefoonnummer’", source = Source.WHATSAPP,
     ),
-    DISCORD("Discord", "https://discord.com/app", listOf("discord.com", "discordapp.com"), desktop = true),
-    TELEGRAM("Telegram", "https://web.telegram.org/a/", listOf("telegram.org")),
-    INSTAGRAM("Instagram", "https://www.instagram.com/direct/inbox/", listOf("instagram.com", "facebook.com")),
-    MESSENGER("Messenger", "https://www.facebook.com/messages/", listOf("facebook.com", "messenger.com"), desktop = true),
+    DISCORD("Discord", "https://discord.com/app", listOf("discord.com", "discordapp.com"), desktop = true, source = Source.DISCORD),
+    TELEGRAM("Telegram", "https://web.telegram.org/a/", listOf("telegram.org"), source = Source.TELEGRAM),
+    INSTAGRAM("Instagram", "https://www.instagram.com/direct/inbox/", listOf("instagram.com", "facebook.com"), source = Source.INSTAGRAM),
+    MESSENGER("Messenger", "https://www.facebook.com/messages/", listOf("facebook.com", "messenger.com"), desktop = true, source = Source.MESSENGER),
     OUTLOOK("Outlook", "https://outlook.live.com/mail/", listOf("live.com", "microsoft.com", "office.com", "microsoftonline.com", "cloud.microsoft"), note = "E-mail"),
     YAHOO("Yahoo Mail", "https://mail.yahoo.com/", listOf("yahoo.com"), note = "E-mail"),
     GOOGLE("Gmail", "https://mail.google.com/", listOf("google.com"), inApp = false, note = "Opent in je browser: Google staat inloggen binnen andere apps niet toe"),
     ;
+
+    val color: Long get() = source?.color ?: 0xFF3B82F6
+
+    /** Origins in the notation of androidx.webkit. */
+    val origins: Set<String> get() = domains.flatMapTo(HashSet()) { listOf("https://$it", "https://*.$it") }
 
     fun owns(url: String) = Uri.parse(url).let { uri -> uri.scheme == "https" && domains.any { uri.host == it || uri.host?.endsWith(".$it") == true } }
 }

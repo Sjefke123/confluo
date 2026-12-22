@@ -68,7 +68,7 @@ sealed interface Screen {
     data object Inbox : Screen
     data object Mail : Screen
     data object WebApps : Screen
-    data class Web(val service: WebService) : Screen
+    data class Web(val service: WebService, val chat: String = "") : Screen
     data object Contacts : Screen
     data object SettingsHome : Screen
     data class Chat(val id: Long) : Screen
@@ -181,6 +181,11 @@ private fun Content(ctx: Ctx) {
             ctx.activity.pending = null
         }
     }
+    LaunchedEffect(Unit) {
+        // After the first screen is drawn, so starting Confluo stays quick.
+        kotlinx.coroutines.delay(1_000)
+        ctx.activity.webApps.resume()
+    }
     OAuthHandler(ctx)
     BackHandler(nav.stack.size > 1 || nav.current != Screen.Inbox) {
         if (nav.stack.size > 1) nav.back() else nav.tab(Screen.Inbox)
@@ -200,7 +205,7 @@ private fun Content(ctx: Ctx) {
             if (isTab && !wide) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     items.forEach { (screen, icon, label) ->
-                        NavigationBarItem(nav.current == screen, { ctx.buzz(); nav.tab(screen) }, { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
+                        NavigationBarItem(nav.current == screen, { ctx.buzz(); nav.tab(screen) }, { TabIcon(ctx, screen, icon) }, label = { Text(label, maxLines = 1) })
                     }
                 }
             }
@@ -209,7 +214,7 @@ private fun Content(ctx: Ctx) {
         androidx.compose.foundation.layout.Row(Modifier.padding(padding).fillMaxSize()) {
             if (isTab && wide) {
                 NavigationRail {
-                    items.forEach { (screen, icon, label) -> NavigationRailItem(nav.current == screen, { nav.tab(screen) }, { Icon(icon, null) }, label = { Text(label) }) }
+                    items.forEach { (screen, icon, label) -> NavigationRailItem(nav.current == screen, { nav.tab(screen) }, { TabIcon(ctx, screen, icon) }, label = { Text(label) }) }
                 }
             }
             AnimatedContent(
@@ -225,11 +230,17 @@ private fun Content(ctx: Ctx) {
 }
 
 @Composable
+private fun TabIcon(ctx: Ctx, screen: Screen, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    val unread = if (screen == Screen.WebApps) ctx.activity.webApps.unread else 0
+    androidx.compose.material3.BadgedBox({ if (unread > 0) androidx.compose.material3.Badge { Text(if (unread > 99) "99+" else "$unread") } }) { Icon(icon, null) }
+}
+
+@Composable
 private fun Route(ctx: Ctx, screen: Screen) {
     when (screen) {
         Screen.Inbox -> InboxScreen(ctx)
         Screen.WebApps -> WebAppsScreen(ctx)
-        is Screen.Web -> WebAppScreen(ctx, screen.service)
+        is Screen.Web -> WebAppScreen(ctx, screen.service, screen.chat)
         Screen.Mail -> MailScreen(ctx)
         Screen.Contacts -> ContactsScreen(ctx)
         Screen.SettingsHome -> SettingsScreen(ctx)

@@ -144,7 +144,7 @@ fun InboxScreen(ctx: Ctx) {
                 visible == null -> Skeleton()
                 visible.isEmpty() -> EmptyState(
                     Icons.Rounded.Forum, "Niets te zien",
-                    if (all.isNullOrEmpty()) if (BuildConfig.FULL) "Koppel je sms, e-mail of chatapps om hier je berichten te zien." else "Koppel een mailaccount om hier je berichten te zien." else "Geen gesprekken in deze weergave.",
+                    if (all.isNullOrEmpty()) if (BuildConfig.FULL) "Koppel je sms, e-mail of chatapps om hier je berichten te zien." else "Log in bij Apps of koppel een mailaccount. Nieuwe berichten komen dan hier." else "Geen gesprekken in deze weergave.",
                     Modifier.verticalScroll(rememberScrollState()),
                 ) { if (all.isNullOrEmpty()) Button(onClick = { ctx.nav.go(Screen.Connections) }) { Text("Koppelingen beheren") } }
                 else -> LazyColumn {
