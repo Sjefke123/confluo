@@ -22,6 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Call
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -153,6 +156,12 @@ fun ChatScreen(ctx: Ctx, id: Long) {
         c.title, back = ctx.nav::back,
         actions = {
             AiButton(ctx, listOf(Task.SUMMARIZE, Task.ACTIONS, Task.REPLY, Task.TRANSLATE, Task.SPAM), { transcript(messages) }) { draft = it }
+            if (c.source == Source.SMS && c.address.count { it.isDigit() } >= 3) {
+                // Opens the phone app with the number filled in; calling needs no permission.
+                IconButton(onClick = { ctx.open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(c.address)}"))) }) {
+                    Icon(Icons.Rounded.Call, "Bellen")
+                }
+            }
             if (c.source.bridged) {
                 IconButton(onClick = { if (!Bridge.open(ctx.activity, id, c.source)) ctx.toast("${c.source.label} is niet geïnstalleerd") }) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open in ${c.source.label}")

@@ -90,8 +90,24 @@ private fun resumeTick(): Int {
     return tick
 }
 
+/** Turns on every installed chat app and opens the one switch that Android only lets the user flip. */
+private fun linkInstalledChats(ctx: Ctx): Boolean {
+    val installed = Source.entries.filter { s -> s.bridged && s.bridgePackages.any { ctx.activity.packageManager.getLaunchIntentForPackage(it) != null } }
+    if (installed.isEmpty()) return false
+    ctx.prefs.update { it.copy(bridged = it.bridged + installed.map { s -> s.name }) }
+    if (!Bridge.hasAccess(ctx.activity)) ctx.open(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    return true
+}
+
 @Composable
 fun Onboarding(ctx: Ctx) {
+    val setUpAll = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val sms = Sms(ctx.activity)
+        if (BuildConfig.FULL && sms.granted(Manifest.permission.READ_SMS)) ctx.run { ctx.toast("${sms.import()} sms-berichten geïmporteerd") }
+        ctx.prefs.update { it.copy(onboarded = true) }
+        ctx.nav.go(Screen.Connections)
+        if (BuildConfig.FULL) linkInstalledChats(ctx)
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         EmptyState(Icons.Rounded.Forum, "Welkom bij Confluo", "Al je berichten in één rustige inbox. Jij kiest wat je koppelt; alles blijft op dit toestel.")
         Section {
@@ -100,10 +116,28 @@ fun Onboarding(ctx: Ctx) {
             if (BuildConfig.FULL) SettingRow("Chatapps", "WhatsApp, Telegram, Signal, Discord en meer via hun meldingen", Icons.Rounded.Link)
             SettingRow("Privacy", "Geen advertenties, geen tracking, geen Confluo-server", Icons.Rounded.Shield)
         }
+        Section("Kies je teams (later aan te passen bij Contacten)") {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Familie", "Vrienden", "Werk", "Gaming", "Sport", "School").forEach { team ->
+                    val chosen = team in ctx.settings.teams
+                    FilterChip(chosen, { ctx.prefs.update { it.copy(teams = if (chosen) it.teams - team else it.teams + team) } }, { Text(team) })
+                }
+            }
+        }
         Button(
-            onClick = { ctx.prefs.update { it.copy(onboarded = true) }; ctx.nav.go(Screen.Connections) },
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-        ) { Text("Koppelingen instellen") }
+            onClick = {
+                val base = if (BuildConfig.FULL) smsPermissions.toList() else listOf(Manifest.permission.READ_CONTACTS)
+                val notify = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+                setUpAll.launch((base + notify).distinct().toTypedArray())
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        ) { Text("Alles instellen") }
+        Text(
+            if (BuildConfig.FULL) "Vraagt toegang tot sms, contacten en meldingen en zet je geïnstalleerde chatapps aan. Zet daarna \"Confluo berichtenbrug\" aan in het scherm dat opent."
+            else "Vraagt toegang tot contacten en meldingen. Daarna kun je inloggen bij Discord en e-mail toevoegen.",
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        TextButton(onClick = { ctx.prefs.update { it.copy(onboarded = true) }; ctx.nav.go(Screen.Connections) }, modifier = Modifier.fillMaxWidth()) { Text("Zelf kiezen") }
         TextButton(onClick = { ctx.prefs.update { it.copy(onboarded = true) } }, modifier = Modifier.fillMaxWidth()) { Text("Later") }
     }
 }
@@ -126,6 +160,7 @@ fun SettingsScreen(ctx: Ctx) {
                 SettingRow("Meldingen en synchronisatie", "Geluid, stille uren, interval", Icons.Rounded.Notifications, { ctx.nav.go(Screen.Notifications) })
                 SettingRow("AI-assistent", if (ctx.settings.aiEnabled) "Aan" else "Uit (optioneel)", Icons.Rounded.AutoAwesome, { ctx.nav.go(Screen.Ai) })
                 SettingRow("Back-up en export", "Versleuteld bestand", Icons.Rounded.Backup, { ctx.nav.go(Screen.Backup) })
+                UpdateRow(ctx)
             }
         }
     }
@@ -224,6 +259,12 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
     }
     val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { version++ }
 
+    Section("Direct inloggen") {
+        WebService.entries.forEach { service ->
+            SettingRow("Inloggen bij ${service.label}", "Met je gewone account, op de officiële website", Icons.Rounded.Link, { ctx.nav.go(Screen.Web(service)) })
+        }
+        SettingRow("Uitloggen bij alle websites", onClick = { signOutOfWebsites(); ctx.toast("Uitgelogd") })
+    }
     if (!BuildConfig.FULL) Section("Lite-versie") {
         Text("Sms en chatapps zitten niet in Confluo Lite. E-mail, contacten en teams wel.", modifier = Modifier.padding(16.dp))
     }
@@ -242,6 +283,9 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
         )
     }
     if (BuildConfig.FULL) Section("Chatapps (berichtenbrug)") {
+        SettingRow("WhatsApp en andere chatapps in één keer koppelen", "Geen wachtwoord nodig: zet hierna \"Confluo berichtenbrug\" aan", Icons.Rounded.Forum, {
+            if (!linkInstalledChats(ctx)) ctx.toast("Geen ondersteunde chatapp gevonden")
+        })
         SettingRow(
             if (bridgeAccess) "Meldingstoegang staat aan" else "Meldingstoegang geven",
             "Android geeft Confluo dan alle meldingen; alleen die van de apps die je hieronder aanzet worden opgeslagen. Geschiedenis van vóór de koppeling is niet beschikbaar.",

@@ -85,6 +85,7 @@ sealed interface Screen {
     data object Discord : Screen
     data object Ai : Screen
     data object Backup : Screen
+    data class Web(val service: WebService) : Screen
 }
 
 private val tabs = listOf(Screen.Inbox, Screen.Mail, Screen.Contacts, Screen.SettingsHome)
@@ -241,6 +242,7 @@ private fun Route(ctx: Ctx, screen: Screen) {
         Screen.Discord -> DiscordScreen(ctx)
         Screen.Ai -> AiScreen(ctx)
         Screen.Backup -> BackupScreen(ctx)
+        is Screen.Web -> WebScreen(ctx, screen.service)
     }
 }
 

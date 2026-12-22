@@ -6,8 +6,8 @@ Geen advertenties, geen tracking, geen eigen server.
 ## Downloaden (Android 8.0 of nieuwer)
 | Versie | Inhoud |
 |---|---|
-| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite-0.1.1.apk)** | E-mail, contacten, teams. Geen sms of chatapps. |
-| **[Confluo volledig](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.1.apk)** | Alles, met toegang tot sms en meldingen. |
+| **[Confluo Lite](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-Lite-0.1.3.apk)** | E-mail, contacten, teams. Geen sms of chatapps. |
+| **[Confluo volledig](https://github.com/Sjefke123/confluo/raw/main/releases/Confluo-0.1.3.apk)** | Alles, met toegang tot sms en meldingen. |
 
 Zegt je telefoon **"App not installed"** bij de volledige versie, probeer dan Lite: sommige toestellen weigeren apps van
 buiten de Play Store die sms of meldingen willen lezen. Vroege versie, alleen in een emulator (Android 11) getest. MMS werkt niet.
