@@ -31,4 +31,10 @@ class WebServiceTest {
         val agent = desktopUserAgent("Mozilla/5.0 (Linux; Android 16; wv) AppleWebKit/537.36 Version/4.0 Chrome/143.0.1.2 Mobile Safari/537.36")
         assertTrue(agent, "Chrome/143.0.0.0" in agent && "Mobile" !in agent && "Android" !in agent)
     }
+
+    @Test fun fileNamesFromSitesCannotLeaveTheFolder() {
+        assertEquals("_.._etc_x.pdf", nl.confluo.app.ui.safeFileName("../../etc/x.pdf".removePrefix("..").let { "..$it" }, "application/pdf").takeLast(13))
+        assertFalse("/" in nl.confluo.app.ui.safeFileName("/a/b\\c.txt", ""))
+        assertEquals("confluo-5", nl.confluo.app.ui.safeFileName("  ", "", 5))
+    }
 }

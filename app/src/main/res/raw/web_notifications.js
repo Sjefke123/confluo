@@ -77,6 +77,42 @@
     MediaStreamTrack.prototype.stop = function () { stop.call(this); if (live.delete(this)) report(); };
     MediaStreamTrack.prototype.clone = function () { const copy = clone.call(this); if (live.has(this)) add(copy); return copy; };
   }
+  // Android's web view cannot save files that exist only inside the page, so remember them for confluoSave.
+  const blobs = new Map(), names = new Map();
+  const { createObjectURL, revokeObjectURL } = URL;
+  URL.createObjectURL = function (object) {
+    const url = createObjectURL.call(URL, object);
+    if (object instanceof Blob) blobs.set(url, object);
+    return url;
+  };
+  URL.revokeObjectURL = function (url) {
+    revokeObjectURL.call(URL, url);
+    // Sites clean up right after the tap, before the download was handled.
+    if (blobs.has(url)) setTimeout(() => { blobs.delete(url); names.delete(url); }, 15000);
+  };
+  const note = (link) => { if (link && link.download && /^(blob|data):/.test(link.href)) names.set(link.href, link.download); };
+  document.addEventListener('click', (e) => note(e.target && e.target.closest && e.target.closest('a[download]')), true);
+  const { click } = HTMLElement.prototype;
+  HTMLAnchorElement.prototype.click = function () { note(this); return click.call(this); };
+  const { dispatchEvent } = EventTarget.prototype;
+  HTMLAnchorElement.prototype.dispatchEvent = function (event) { if (event && event.type === 'click') note(this); return dispatchEvent.call(this, event); };
+  Object.defineProperty(window, 'confluoSave', { value: async (url, id) => {
+    const send = (part) => window.confluo.postMessage(JSON.stringify(Object.assign({ type: 'file', id }, part)));
+    try {
+      const name = names.get(url) || '';
+      const blob = blobs.get(url) || await (await fetch(url)).blob();
+      const size = 384 * 1024;
+      for (let at = 0; at === 0 || at < blob.size; at += size) {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob.slice(at, at + size));
+        });
+        send({ name, mime: blob.type, data: blob.size ? data : '', last: at + size >= blob.size });
+      }
+    } catch (e) { send({ failed: true }); }
+  } });
   // A page that was reloaded or left has no call any more.
   window.confluo.postMessage(JSON.stringify({ type: 'capture', audio: false, video: false }));
   // Opening a chat from the inbox is the same as tapping the site's own notification.

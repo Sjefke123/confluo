@@ -53,7 +53,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        webApps.closeAll()
+        webApps.dispose()
         super.onDestroy()
     }
 
@@ -64,6 +64,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Android may have stopped pages in the background to free memory; bring them back.
+        if (leftAt != 0L && Prefs.get(this).current.onboarded) webApps.resume()
         // A short trip to a file picker or browser must not lock the app again.
         if (leftAt != 0L && Prefs.get(this).current.appLock && System.currentTimeMillis() - leftAt > 30_000) {
             locked = true

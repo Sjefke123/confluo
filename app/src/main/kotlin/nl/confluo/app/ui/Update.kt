@@ -23,6 +23,7 @@ import nl.confluo.app.BuildConfig
 import nl.confluo.app.Release
 import nl.confluo.app.UpdateState
 import nl.confluo.app.Updater
+import nl.confluo.design.Section
 import nl.confluo.design.SettingRow
 
 /** Checks, downloads and installs without leaving the app. */
@@ -69,4 +70,12 @@ fun UpdateRow(ctx: Ctx) {
         }
     })
     if (s is UpdateState.Downloading) LinearProgressIndicator({ s.percent / 100f }, Modifier.fillMaxWidth().padding(16.dp))
+}
+
+/** Shows a found update above the inbox; nothing when there is none. */
+@Composable
+fun UpdateBanner(ctx: Ctx) {
+    val state by Updater.state.collectAsState()
+    val s = state
+    if (s is UpdateState.Available || s is UpdateState.Downloading || s is UpdateState.Installing || s is UpdateState.Failed && s.release != null) Section { UpdateRow(ctx) }
 }

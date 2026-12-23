@@ -22,7 +22,8 @@ class Inbox(context: Context) {
         val existing = store.findConversation(source, accountId, threadKey)
         val blocked = store.allBlocked().mapTo(HashSet()) { it.address }
         val spam = !message.outgoing && (existing == null) &&
-            Classifier.isSpam(message.senderAddress.ifEmpty { address.ifEmpty { title } }, message.subject + " " + message.body, blocked)
+            (Classifier.blockKey(source, address, title) in blocked ||
+                Classifier.isSpam(if (source.bridged) title else message.senderAddress.ifEmpty { address.ifEmpty { title } }, message.subject + " " + message.body, blocked))
         val convo = existing ?: Conversation(
             source = source, accountId = accountId, threadKey = threadKey, title = title, address = address,
             spam = spam, isGroup = isGroup,

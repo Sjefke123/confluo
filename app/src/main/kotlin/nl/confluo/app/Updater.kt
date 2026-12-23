@@ -34,6 +34,17 @@ object Updater {
     val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     private var installing: Release? = null
 
+    /** Looks at most once a day and stays silent unless there is something new. */
+    fun checkDaily(context: Context) {
+        val saved = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (state.value != UpdateState.Idle || now - saved.getLong("checked", 0) in 0 until 20 * 3_600_000L) return
+        check()
+        if (state.value is UpdateState.Available) return // Offer it again at the next start.
+        if (state.value is UpdateState.Latest) saved.edit().putLong("checked", now).apply()
+        state.value = UpdateState.Idle
+    }
+
     fun check() {
         state.value = UpdateState.Checking
         state.value = try {

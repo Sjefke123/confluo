@@ -53,7 +53,7 @@ class AppSmokeTest {
 
     @Test fun walksThroughTheApp() {
         val context = rule.activity.applicationContext
-        Prefs.get(context).update { it.copy(theme = "light", onboarded = false, animations = false) }
+        Prefs.get(context).update { it.copy(theme = "light", onboarded = false, animations = false, updateCheck = false) }
         await("Welkom bij Confluo")
         shot("01-welkom")
         rule.onNodeWithText("Later").performScrollTo().performClick()
@@ -118,6 +118,19 @@ class AppSmokeTest {
         await("Antwoorden of bellen in Discord")
         shot("13-chat-uit-app")
         back()
+
+        // Blocking this chat must not send other Discord chats to spam, and reading in Discord clears the inbox.
+        runBlocking {
+            val store = nl.confluo.core.ConfluoDb.get(context).store()
+            store.block(nl.confluo.core.Blocked(nl.confluo.core.Classifier.blockKey(Source.DISCORD, "web", "Testcontact C (#testkanaal)")))
+            val added = Inbox(context).add(Source.DISCORD, 0, "web:Testcontact D", "Testcontact D", "web",
+                Message(conversationId = 0, externalId = "d", sender = "Testcontact D", body = "Vierde testbericht", time = System.currentTimeMillis()))!!
+            org.junit.Assert.assertFalse(added.conversation.spam)
+            org.junit.Assert.assertEquals(1, added.conversation.unread)
+            store.markAllRead(Source.DISCORD, "web")
+            org.junit.Assert.assertEquals(0, store.getConversation(added.conversation.id)!!.unread)
+            org.junit.Assert.assertEquals(1, store.findConversation(Source.WHATSAPP, 0, "t2")!!.unread)
+        }
 
         click("Mail")
         await("Nog geen mailaccount")

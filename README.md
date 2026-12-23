@@ -13,7 +13,7 @@ Zegt je telefoon **"App not installed"** bij de volledige versie? Google Play Pr
 installeert en die sms of meldingen willen lezen. Installeer dan Lite, of zet de volledige versie erop met een computer:
 `adb install Confluo.apk`.
 
-Vroege versie: installatie getest in emulators (Android 11 en 16), niet op een echt toestel. MMS werkt niet.
+Vroege versie. Lite draait op een RedMagic 11 Air; de volledige versie is alleen in emulators (Android 11 en 16) geïnstalleerd. MMS werkt niet.
 
 ## Bouwen
 JDK 17 of nieuwer en Android SDK 36.
@@ -36,7 +36,7 @@ Blokkeert je netwerk de download van Robolectric, geef dan `-ProbolectricDir=<ma
 | E-mail | IMAP/SMTP, meerdere accounts, mappen, ster, verplaatsen, bijlagen, Cc/Bcc, concepten, gepland verzenden, handtekening |
 | Sms | importeren, ontvangen, versturen, standaard sms-app, antwoorden vanuit de melding |
 | Apps in de app | De officiële websites van WhatsApp, Discord, Telegram, Instagram, Messenger, Outlook en Yahoo; bellen voor zover de website dat ondersteunt. Gmail opent in de browser. Eén knop leidt je langs alle logins. Een gesprek loopt door met het scherm uit. Meldingen van die websites komen in de inbox zolang Confluo open is |
-| Bijwerken | Instellingen › Controleren op updates: downloadt, controleert (SHA-256) en installeert in de app, alleen na een tik |
+| Bijwerken | Instellingen › Controleren op updates: downloadt, controleert (SHA-256) en installeert in de app, alleen na een tik. Zoekt één keer per dag zelf (uit te zetten) |
 | Chatapps | WhatsApp, Telegram, Signal, Discord, Messenger, Instagram, Slack, Teams via Android-meldingstoegang |
 | Contacten en teams | Android-adresboek, duplicaten samengevoegd, eigen teams, team-mail (Bcc) en team-sms |
 | Privacy | app-vergrendeling, blokkeren van schermafbeeldingen, geen externe inhoud in mail, sleutels in Android Keystore |
@@ -66,5 +66,5 @@ Blokkeert je netwerk de download van Robolectric, geef dan `-ProbolectricDir=<ma
 
 ## Getest
 Unit-tests, de mailclient tegen een lokale IMAP/SMTP-server en een doorloop van de schermen in Robolectric.
-**Niet getest op een echt toestel of emulator**, en niet tegen echte Gmail-, Outlook- of Discord-accounts.
-Sms, meldingentoegang, Keystore en biometrie zijn alleen op een toestel te controleren.
+Inloggen bij Discord in het tabblad Apps werkt op een echt toestel. **Niet getest:** bellen, bestanden opslaan en bijwerken op een
+echt toestel, echte Gmail- of Outlook-accounts, sms, meldingentoegang en biometrie.

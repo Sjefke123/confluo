@@ -178,6 +178,7 @@ fun SettingsScreen(ctx: Ctx) {
                 SettingRow("AI-assistent", if (ctx.settings.aiEnabled) "Aan" else "Uit (optioneel)", Icons.Rounded.AutoAwesome, { ctx.nav.go(Screen.Ai) })
                 SettingRow("Back-up en export", "Versleuteld bestand", Icons.Rounded.Backup, { ctx.nav.go(Screen.Backup) })
                 UpdateRow(ctx)
+                SwitchRow("Zelf naar updates zoeken", ctx.settings.updateCheck, "Kijkt één keer per dag op GitHub. Installeren gebeurt pas als je tikt") { on -> ctx.prefs.update { it.copy(updateCheck = on) } }
             }
         }
     }
@@ -287,7 +288,7 @@ fun ConnectionsScreen(ctx: Ctx) = SettingsPage(ctx, "Koppelingen") {
             })
         }
         Text(
-            "Lite opent deze apps, maar toont hun berichten niet in de Confluo-inbox. Daarvoor is toegang tot sms en meldingen nodig, en die blokkeert Android bij apps uit de browser.",
+            "Dit opent de losse apps. Wil je hun berichten in je Confluo-inbox? Log dan in bij Apps. Sms lezen kan alleen in de volledige versie.",
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
         )
     }

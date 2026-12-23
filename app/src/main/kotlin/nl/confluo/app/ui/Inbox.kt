@@ -79,7 +79,11 @@ enum class Filter(val label: String, val match: (Conversation) -> Boolean) {
     GROUPS("Groepen", { it.isGroup }),
     EMAIL("E-mail", { it.source == Source.EMAIL }),
     SMS("SMS", { it.source == Source.SMS }),
+    WHATSAPP("WhatsApp", { it.source == Source.WHATSAPP }),
     DISCORD("Discord", { it.source == Source.DISCORD }),
+    TELEGRAM("Telegram", { it.source == Source.TELEGRAM }),
+    INSTAGRAM("Instagram", { it.source == Source.INSTAGRAM }),
+    MESSENGER("Messenger", { it.source == Source.MESSENGER }),
 }
 
 private enum class Box(val label: String) { INBOX("Inbox"), ARCHIVE("Archief"), SPAM("Spam"), TRASH("Prullenbak"), HIDDEN("Verborgen") }
@@ -130,6 +134,7 @@ fun InboxScreen(ctx: Ctx) {
         fab = { FloatingActionButton(onClick = { ctx.nav.go(if (BuildConfig.FULL) Screen.NewSms() else Screen.Compose()) }) { Icon(Icons.Rounded.Edit, "Nieuw bericht") } },
     ) { modifier ->
         Column(modifier) {
+            UpdateBanner(ctx)
             if (searching) {
                 TextField(
                     query, { query = it }, placeholder = { Text("Zoek in alle berichten") }, singleLine = true, shape = CircleShape,
@@ -138,7 +143,8 @@ fun InboxScreen(ctx: Ctx) {
                 )
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Filter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }, shape = CircleShape) }
+                // Apps without any chat would only make the row longer.
+                Filter.entries.filter { it < Filter.EMAIL || it == filter || all.orEmpty().any(it.match) }.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }, shape = CircleShape) }
             }
             when {
                 visible == null -> Skeleton()
@@ -218,7 +224,7 @@ private fun ConversationSheet(ctx: Ctx, c: Conversation, close: () -> Unit) {
             SettingRow(if (c.archived) "Uit archief" else "Archiveren", onClick = { apply(c.copy(archived = !c.archived)) })
             SettingRow(if (c.hidden) "Niet meer verbergen" else "Verbergen", onClick = { apply(c.copy(hidden = !c.hidden)) })
             SettingRow(if (c.spam) "Geen spam" else "Spam en afzender blokkeren", onClick = {
-                val address = Classifier.normalize(c.address.ifEmpty { c.title })
+                val address = Classifier.blockKey(c.source, c.address, c.title)
                 ctx.run { if (c.spam) ctx.store.unblock(Blocked(address)) else ctx.store.block(Blocked(address)) }
                 apply(c.copy(spam = !c.spam))
             })

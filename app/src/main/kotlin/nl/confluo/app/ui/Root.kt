@@ -185,6 +185,7 @@ private fun Content(ctx: Ctx) {
         // After the first screen is drawn, so starting Confluo stays quick.
         kotlinx.coroutines.delay(1_000)
         ctx.activity.webApps.resume()
+        if (ctx.settings.updateCheck) ctx.appScope.launch { nl.confluo.app.Updater.checkDaily(ctx.activity.applicationContext) }
     }
     OAuthHandler(ctx)
     BackHandler(nav.stack.size > 1 || nav.current != Screen.Inbox) {

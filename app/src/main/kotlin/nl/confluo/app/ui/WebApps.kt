@@ -6,6 +6,8 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -35,6 +37,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -96,6 +102,7 @@ import nl.confluo.app.ConfluoApp
 import nl.confluo.app.MainActivity
 import nl.confluo.app.R
 import nl.confluo.bridge.Bridge
+import nl.confluo.core.ConfluoDb
 import nl.confluo.core.Inbox
 import nl.confluo.core.Message
 import nl.confluo.core.Prefs
@@ -165,6 +172,26 @@ class WebApps(private val activity: MainActivity) {
         }
     }
 
+    /** Everything was read in the app itself, so it is no longer new in the inbox either. */
+    fun allRead(service: WebService) {
+        val source = service.source ?: return
+        val store = ConfluoDb.get(activity).store()
+        (activity.application as ConfluoApp).scope.launch { lock.withLock { store.markAllRead(source, WEB_ADDRESS) } }
+    }
+
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = activity.runOnUiThread { sessions.values.filter { it.failed }.forEach { it.reload() } }
+    }
+
+    init {
+        runCatching { activity.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
+    }
+
+    fun dispose() {
+        runCatching { activity.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) }
+        closeAll()
+    }
+
     private var call: Pair<WebService, Boolean>? = null
 
     /** Keeps Android from pausing Confluo during a call and stops doing so right after it. */
@@ -231,10 +258,11 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
         activity.webApps.captureChanged()
     }
 
-    var onFiles: ((ValueCallback<Array<Uri>>) -> Unit)? = null
+    var onFiles: ((ValueCallback<Array<Uri>>, String) -> Unit)? = null
     var onAsk: ((PermissionRequest, List<String>) -> Unit)? = null
     var onMessage: ((String) -> Unit)? = null
 
+    private val files = WebFiles(activity.applicationContext) { text -> activity.runOnUiThread { onMessage?.invoke(text) } }
     val container = FrameLayout(activity)
     private val popups = ArrayDeque<WebView>()
     private var fullscreen: Pair<View, WebChromeClient.CustomViewCallback>? = null
@@ -251,6 +279,7 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
                 if (!isMainFrame || !service.owns(origin.toString())) return@addWebMessageListener
                 val json = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull() ?: return@addWebMessageListener
                 if (json.optString("type") == "capture") setCapture(web, json.optBoolean("audio"), json.optBoolean("video"))
+                else if (json.optString("type") == "file") files.part(json)
                 else activity.webApps.received(service, json.optString("title"), json.optString("body"))
             }
             val script = activity.resources.openRawResource(R.raw.web_notifications).bufferedReader().use { it.readText() }
@@ -288,7 +317,7 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
         }
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
-        web.setDownloadListener { url, agent, disposition, type, _ -> download(url, agent, disposition, type) }
+        web.setDownloadListener { url, agent, disposition, type, _ -> download(web, url, agent, disposition, type) }
         listen(web)
         show(web)
     }
@@ -311,6 +340,7 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
         hideFullscreen()
         popups.toList().forEach(::closePopup)
         container.removeAllViews()
+        files.close()
         CookieManager.getInstance().flush()
         main.destroy()
     }
@@ -336,9 +366,14 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
         runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { onMessage?.invoke("Geen app gevonden voor deze link") }
     }
 
-    private fun download(url: String, agent: String?, disposition: String?, type: String?) {
+    private fun download(web: WebView, url: String, agent: String?, disposition: String?, type: String?) {
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
+            onMessage?.invoke("Bezig met opslaan…")
+            web.evaluateJavascript("window.confluoSave && confluoSave(${JSONObject.quote(url)}, ${files.ask()})", null)
+            return
+        }
         if (!url.startsWith("https://")) {
-            onMessage?.invoke("Dit bestand kan alleen in je browser worden opgeslagen")
+            onMessage?.invoke("Dit bestand kan niet veilig worden gedownload")
             return
         }
         runCatching {
@@ -382,12 +417,17 @@ class WebSession(private val activity: MainActivity, val service: WebService, la
         }
 
         override fun onReceivedTitle(view: WebView, title: String?) {
-            if (view === main) unread = unreadInTitle(title)
+            if (view !== main) return
+            val count = unreadInTitle(title)
+            // These two always show the real number; others make the title blink.
+            if (count == 0 && unread > 0 && (service == WebService.WHATSAPP || service == WebService.DISCORD)) activity.webApps.allRead(service)
+            unread = count
         }
 
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             val ask = onFiles ?: return false
-            ask(callback)
+            // The picker takes one type; anything mixed shows all files.
+            ask(callback, params.acceptTypes.orEmpty().filter { "/" in it }.distinct().singleOrNull() ?: "*/*")
             return true
         }
 
@@ -533,10 +573,10 @@ fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "", link: Boolean
         onDispose { }
     }
     DisposableEffect(session) {
-        session?.onFiles = { callback ->
+        session?.onFiles = { callback, accept ->
             files?.onReceiveValue(null)
             files = callback
-            pick.launch("*/*")
+            pick.launch(accept)
         }
         session?.onAsk = { request, needed ->
             if (needed.all(::allowed)) answer(request) else {
@@ -557,7 +597,7 @@ fun WebAppScreen(ctx: Ctx, service: WebService, chat: String = "", link: Boolean
     BackHandler(session != null && (session.layers > 0 || session.canGoBack)) { session?.back() }
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
         if (link) LinkBar(ctx, service)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (session == null) {

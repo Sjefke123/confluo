@@ -31,6 +31,8 @@ data class Settings(
     /** Id of the on-device model in use; empty means the Claude API. */
     val localModel: String = "",
     val onboarded: Boolean = false,
+    /** Looks once a day whether a newer version of Confluo is on GitHub. */
+    val updateCheck: Boolean = true,
     val defaultAccount: Long = 0,
     /** Contact groups; membership is stored per contact and never leaves the device. */
     val teams: Set<String> = setOf("Familie", "Vrienden", "Werk"),
@@ -97,6 +99,7 @@ class Prefs private constructor(context: Context) {
             aiEnabled = sp.getBoolean("aiEnabled", d.aiEnabled),
             aiModel = sp.getString("aiModel", d.aiModel)!!,
             localModel = sp.getString("localModel", d.localModel)!!,
+            updateCheck = sp.getBoolean("updateCheck", d.updateCheck),
             onboarded = sp.getBoolean("onboarded", d.onboarded),
             defaultAccount = sp.getLong("defaultAccount", d.defaultAccount),
             teams = sp.getStringSet("teams", d.teams)!!.toSet(),
@@ -114,7 +117,7 @@ class Prefs private constructor(context: Context) {
             .putBoolean("quietEnabled", s.quietEnabled).putInt("quietStart", s.quietStart).putInt("quietEnd", s.quietEnd)
             .putBoolean("silenceBridgedWhenMuted", s.silenceBridgedWhenMuted).putStringSet("bridged", s.bridged)
             .putInt("syncMinutes", s.syncMinutes).putBoolean("autoDownload", s.autoDownload).putBoolean("aiEnabled", s.aiEnabled)
-            .putString("aiModel", s.aiModel).putString("localModel", s.localModel).putBoolean("onboarded", s.onboarded).putLong("defaultAccount", s.defaultAccount)
+            .putString("aiModel", s.aiModel).putString("localModel", s.localModel).putBoolean("onboarded", s.onboarded).putBoolean("updateCheck", s.updateCheck).putLong("defaultAccount", s.defaultAccount)
             .putStringSet("teams", s.teams).putStringSet("picked", s.picked)
             .apply()
     }

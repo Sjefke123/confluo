@@ -19,6 +19,14 @@ class ClassifierTest {
         assertTrue(Classifier.isSpam("+31 6 1234 5678", "hoi", setOf("+31612345678")))
     }
 
+    @Test fun blockingOneChatDoesNotBlockTheWholeApp() {
+        val blocked = Classifier.blockKey(Source.WHATSAPP, "com.whatsapp", "Vervelend 1")
+        assertEquals(blocked, Classifier.blockKey(Source.WHATSAPP, "com.whatsapp.w4b", "vervelend 1 "))
+        for (other in listOf("Oma", "Vervelend 2", "Groep 1")) assertFalse(blocked == Classifier.blockKey(Source.WHATSAPP, "com.whatsapp", other))
+        assertFalse(blocked == Classifier.blockKey(Source.DISCORD, "web", "Vervelend 1"))
+        assertEquals("+31612345678", Classifier.blockKey(Source.SMS, "+31 6 1234 5678", "Oma"))
+    }
+
     @Test fun quietHoursWrapAroundMidnight() {
         assertTrue(Classifier.inQuietHours(23 * 60, 22 * 60, 7 * 60))
         assertTrue(Classifier.inQuietHours(6 * 60, 22 * 60, 7 * 60))

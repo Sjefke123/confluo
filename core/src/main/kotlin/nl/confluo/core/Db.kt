@@ -9,6 +9,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,14 @@ interface Store {
     @Insert suspend fun insertConversation(c: Conversation): Long
     @Update suspend fun update(c: Conversation)
     @Query("UPDATE conversations SET unread = 0 WHERE id = :id") suspend fun clearUnread(id: Long)
+    @Query("UPDATE messages SET read = 1 WHERE read = 0 AND conversationId IN (SELECT id FROM conversations WHERE source = :source AND address = :address)")
+    suspend fun markMessagesRead(source: Source, address: String)
+    @Query("UPDATE conversations SET unread = 0 WHERE unread > 0 AND source = :source AND address = :address")
+    suspend fun clearAllUnread(source: Source, address: String)
+    @Transaction suspend fun markAllRead(source: Source, address: String) {
+        markMessagesRead(source, address)
+        clearAllUnread(source, address)
+    }
     @Query("DELETE FROM conversations WHERE id = :id") suspend fun removeConversation(id: Long)
 
     @Query("SELECT * FROM messages WHERE conversationId = :id ORDER BY time") fun messages(id: Long): Flow<List<Message>>

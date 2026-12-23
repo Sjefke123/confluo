@@ -25,6 +25,13 @@ object Classifier {
     fun isSpam(sender: String, text: String, blocked: Set<String>): Boolean =
         normalize(sender) in blocked || spamScore(sender, text) >= 3
 
+    /**
+     * What "block sender" remembers. Chats from other apps all share one address (the app), so they are blocked by name;
+     * otherwise blocking one chat would block the whole app.
+     */
+    fun blockKey(source: Source, address: String, title: String): String =
+        if (source.bridged) "${source.name}:${title.trim().lowercase()}" else normalize(address.ifEmpty { title })
+
     /** A mail from the same non public domain as one of your own accounts is most likely work. */
     fun category(senderAddress: String, ownAddresses: List<String>): Category {
         val domain = senderAddress.substringAfter('@', "").lowercase()
